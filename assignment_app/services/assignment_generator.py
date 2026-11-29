@@ -449,18 +449,41 @@ Return JSON in this EXACT structure:
 
 
 async def generate_ai_submission_review(
-    candidate_name: str,
-    course_title: str,
-    questions: List[Dict[str, Any]],
-    submissions: Dict[str, str],
-    test_results: Dict[str, Any],
+    candidate_name: str = "Candidate",
+    course_title: str = "Technical Track",
+    detailed_results: Optional[List[Dict[str, Any]]] = None,
+    questions: Optional[List[Dict[str, Any]]] = None,
+    submissions: Optional[Any] = None,
+    test_results: Optional[Any] = None,
+    **kwargs: Any,
 ) -> Dict[str, Any]:
-    """Generates AI submission feedback using LLM."""
+    """Generates AI submission feedback using LLM with resilient fallback."""
+    # Build summaries from detailed_results if provided
+    results_summary = []
+    total_passed = 0
+    if detailed_results:
+        for r in detailed_results:
+            if isinstance(r, dict):
+                if r.get("all_passed"):
+                    total_passed += 1
+                results_summary.append({
+                    "title": r.get("title", "Question"),
+                    "all_passed": r.get("all_passed", False),
+                    "passed_tests": r.get("passed_tests", 0),
+                    "total_tests": r.get("total_tests", 0),
+                    "code_snippet": str(r.get("code", ""))[:300],
+                })
+    elif test_results and isinstance(test_results, dict):
+        total_passed = sum(1 for r in test_results.values() if isinstance(r, dict) and r.get("all_passed"))
+        results_summary = [test_results]
+    elif test_results and isinstance(test_results, list):
+        total_passed = sum(1 for r in test_results if isinstance(r, dict) and r.get("all_passed"))
+        results_summary = test_results
+
     prompt = f"""
 Candidate: {candidate_name}
 Target Role: {course_title}
-Submissions Summary: {json.dumps(submissions)[:1500]}
-Test Results Summary: {json.dumps(test_results)[:1500]}
+Submissions Summary: {json.dumps(results_summary)[:1500]}
 
 Provide an objective technical evaluation in JSON:
 {{
@@ -470,52 +493,54 @@ Provide an objective technical evaluation in JSON:
   "areas_for_growth": ["Recommendation 1", "Recommendation 2"]
 }}
 """
-    # Try Gemini
-    key = _get_gemini_key()
-    if key:
-        models = ["gemini-2.5-flash", "gemini-1.5-flash", "gemini-flash-latest"]
-        async with httpx.AsyncClient(timeout=25.0) as client:
-            for model in models:
+    try:
+        # Try Gemini
+        key = _get_gemini_key()
+        if key:
+            models = ["gemini-2.5-flash", "gemini-1.5-flash", "gemini-flash-latest"]
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                for model in models:
+                    try:
+                        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+                        resp = await client.post(url, json={
+                            "contents": [{"parts": [{"text": prompt}]}],
+                            "generationConfig": {"responseMimeType": "application/json"}
+                        })
+                        if resp.status_code == 200:
+                            text = resp.json().get("candidates", [{}])[0].get("content", {}).get("parts", [{}])[0].get("text", "")
+                            parsed = _extract_json_from_text(text)
+                            if parsed and "technical_feedback" in parsed:
+                                return parsed
+                    except Exception:
+                        continue
+
+        # Try Groq
+        groq_key = _get_groq_key()
+        if groq_key:
+            async with httpx.AsyncClient(timeout=15.0) as client:
                 try:
-                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
-                    resp = await client.post(url, json={
-                        "contents": [{"parts": [{"text": prompt}]}],
-                        "generationConfig": {"responseMimeType": "application/json"}
-                    })
+                    resp = await client.post(
+                        "https://api.groq.com/openai/v1/chat/completions",
+                        headers={"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"},
+                        json={
+                            "model": "llama-3.3-70b-versatile",
+                            "messages": [
+                                {"role": "system", "content": "You are a senior technical hiring manager."},
+                                {"role": "user", "content": prompt},
+                            ],
+                            "response_format": {"type": "json_object"},
+                        },
+                    )
                     if resp.status_code == 200:
-                        text = resp.json().get("candidates", [{}])[0].get("content", {}).get("parts", [{}])[0].get("text", "")
-                        parsed = _extract_json_from_text(text)
+                        content = resp.json().get("choices", [{}])[0].get("message", {}).get("content", "")
+                        parsed = _extract_json_from_text(content)
                         if parsed and "technical_feedback" in parsed:
                             return parsed
                 except Exception:
-                    continue
+                    pass
+    except Exception as exc:
+        print(f"[AI REVIEW NOTICE] Failed LLM call: {exc}")
 
-    # Try Groq
-    groq_key = _get_groq_key()
-    if groq_key:
-        async with httpx.AsyncClient(timeout=25.0) as client:
-            try:
-                resp = await client.post(
-                    "https://api.groq.com/openai/v1/chat/completions",
-                    headers={"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"},
-                    json={
-                        "model": "llama-3.3-70b-versatile",
-                        "messages": [
-                            {"role": "system", "content": "You are a senior technical hiring manager."},
-                            {"role": "user", "content": prompt},
-                        ],
-                        "response_format": {"type": "json_object"},
-                    },
-                )
-                if resp.status_code == 200:
-                    content = resp.json().get("choices", [{}])[0].get("message", {}).get("content", "")
-                    parsed = _extract_json_from_text(content)
-                    if parsed and "technical_feedback" in parsed:
-                        return parsed
-            except Exception:
-                pass
-
-    total_passed = sum(1 for r in test_results.values() if r.get("all_passed"))
     verdict = "Qualified" if total_passed >= 1 else "Needs Practice"
     return {
         "verdict": verdict,
