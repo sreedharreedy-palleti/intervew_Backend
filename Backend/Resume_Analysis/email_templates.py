@@ -456,23 +456,20 @@ def _dispatch_smtp(target_email: str, email_msg: MIMEMultipart, html_body: str =
         relay_url = os.getenv("GMAIL_RELAY_URL") or os.getenv("GMAIL_WEBHOOK_URL") or ""
         if relay_url.strip():
             try:
-                import urllib.request
-                import json
+                import httpx
                 payload = {
                     "to": clean_target,
                     "subject": str(email_msg["Subject"]),
                     "html": html_body or email_msg.as_string(),
                     "from_name": SENDER_DISPLAY,
                 }
-                req = urllib.request.Request(
-                    relay_url.strip(),
-                    data=json.dumps(payload).encode("utf-8"),
-                    headers={"Content-Type": "application/json"},
-                    method="POST",
-                )
-                with urllib.request.urlopen(req, timeout=12) as resp:
-                    print(f"[HTTPS RELAY SUCCESS] Delivered email via Google Relay to {clean_target} ({resp.status})")
-                    return
+                with httpx.Client(timeout=15.0, follow_redirects=True) as client:
+                    resp = client.post(relay_url.strip(), json=payload)
+                    if resp.status_code in (200, 201, 302):
+                        print(f"[HTTPS RELAY SUCCESS] Delivered email via Google Relay to {clean_target} ({resp.status_code})")
+                        return
+                    else:
+                        print(f"[HTTPS RELAY NOTICE] Google Relay returned HTTP {resp.status_code}: {resp.text[:150]}")
             except Exception as e_relay:
                 print(f"[HTTPS RELAY NOTICE] Google Relay failed: {e_relay}")
 

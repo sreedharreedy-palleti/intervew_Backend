@@ -5,7 +5,7 @@ Configuration for AI Assignment Desktop Application.
 import os
 
 # Base frontend and backend server URLs
-FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
+FRONTEND_URL = (os.getenv("FRONTEND_URL") or "https://aiintervew.netlify.app").rstrip("/")
 BACKEND_URL = os.getenv("BACKEND_URL", "https://intervew-backend.onrender.com").rstrip("/")
 
 # Dedicated profile directory for isolated exam session
@@ -34,7 +34,6 @@ SECURE_FLAGS = [
     "--no-first-run",
     "--no-default-browser-check",
     "--disable-features=Translate,OptimizationHints,MediaRouter",
-    "--use-fake-ui-for-media-stream",  # Auto-grant camera and microphone permissions inside the dedicated app window
     "--autoplay-policy=no-user-gesture-required",  # Enable audio playback for AI instructions & sound checks
     "--enable-features=WebRTCPeerConnectionWithLocalId",
 ]

@@ -20,7 +20,7 @@ except Exception:
 # ============================================================================
 # CONFIGURATION
 # ============================================================================
-FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
+FRONTEND_URL = (os.getenv("FRONTEND_URL") or "https://aiintervew.netlify.app").rstrip("/")
 BACKEND_URL = os.getenv("BACKEND_URL", "https://intervew-backend.onrender.com").rstrip("/")
 USER_DATA_DIR = os.path.join(os.path.expandvars(r"%TEMP%"), "HirePulseInterviewProfile")
 APP_TITLE = "AI Technical Interview Client"

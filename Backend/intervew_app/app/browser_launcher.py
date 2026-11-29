@@ -8,9 +8,32 @@ import webbrowser
 from typing import Optional, List
 
 try:
-    from .config import CHROME_PATHS, EDGE_PATHS, SECURE_FLAGS, USER_DATA_DIR
-except (ImportError, ValueError):
     from config import CHROME_PATHS, EDGE_PATHS, SECURE_FLAGS, USER_DATA_DIR
+except Exception:
+    try:
+        from .config import CHROME_PATHS, EDGE_PATHS, SECURE_FLAGS, USER_DATA_DIR
+    except Exception:
+        import os
+        USER_DATA_DIR = os.path.join(os.path.expandvars(r"%TEMP%"), "HirePulseInterviewProfile")
+        CHROME_PATHS = [
+            os.path.expandvars(r"%ProgramFiles%\Google\Chrome\Application\chrome.exe"),
+            os.path.expandvars(r"%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe"),
+            os.path.expandvars(r"%LocalAppData%\Google\Chrome\Application\chrome.exe"),
+        ]
+        EDGE_PATHS = [
+            os.path.expandvars(r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe"),
+            os.path.expandvars(r"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe"),
+            os.path.expandvars(r"%LocalAppData%\Microsoft\Edge\Application\msedge.exe"),
+        ]
+        SECURE_FLAGS = [
+            "--disable-pinch",
+            "--overscroll-history-navigation=0",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--disable-features=Translate,OptimizationHints,MediaRouter",
+            "--autoplay-policy=no-user-gesture-required",
+            "--enable-features=WebRTCPeerConnectionWithLocalId",
+        ]
 
 
 def find_browser() -> Optional[str]:
