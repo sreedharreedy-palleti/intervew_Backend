@@ -14,6 +14,8 @@ from Admin.schemas.admin_course_schemas import (
     ScheduleAssignmentRequest,
 )
 
+CLIENT_ORIGIN = os.getenv("FRONTEND_URL", "http://localhost:5173")
+
 def _dedup_roster(students: list) -> list:
     seen = set()
     unique = []
@@ -150,44 +152,39 @@ async def service_update_enrollment_status(
         raise HTTPException(status_code=404, detail="Candidate record not found in roster")
 
     actual_user_id = candidate.get("user_id") or user_id
-    update_fields = {"enrolled_students.$.updated_at": datetime.now(timezone.utc)}
+    update_fields = {"enrolled_students.$[elem].updated_at": datetime.now(timezone.utc)}
 
     if payload.application_status is not None:
-        update_fields["enrolled_students.$.application_status"] = payload.application_status
+        update_fields["enrolled_students.$[elem].application_status"] = payload.application_status
         if payload.application_status == "shortlisted":
             if not candidate.get("assignment_token"):
-                update_fields["enrolled_students.$.assignment_token"] = str(uuid.uuid4())
+                update_fields["enrolled_students.$[elem].assignment_token"] = str(uuid.uuid4())
             if not candidate.get("unique_code"):
-                update_fields["enrolled_students.$.unique_code"] = f"EXAM-{random.randint(100000, 999999)}"
+                update_fields["enrolled_students.$[elem].unique_code"] = f"EXAM-{random.randint(100000, 999999)}"
 
     if payload.ats_score is not None:
-        update_fields["enrolled_students.$.ats_score"] = payload.ats_score
+        update_fields["enrolled_students.$[elem].ats_score"] = payload.ats_score
     if payload.name is not None and payload.name.strip():
-        update_fields["enrolled_students.$.name"] = payload.name.strip()
+        update_fields["enrolled_students.$[elem].name"] = payload.name.strip()
     if payload.email is not None and payload.email.strip():
-        update_fields["enrolled_students.$.email"] = payload.email.strip().lower()
+        update_fields["enrolled_students.$[elem].email"] = payload.email.strip().lower()
     if payload.college is not None:
-        update_fields["enrolled_students.$.college"] = payload.college.strip()
+        update_fields["enrolled_students.$[elem].college"] = payload.college.strip()
     if payload.year is not None:
-        update_fields["enrolled_students.$.year"] = str(payload.year).strip()
+        update_fields["enrolled_students.$[elem].year"] = str(payload.year).strip()
     if payload.dob is not None:
-        update_fields["enrolled_students.$.dob"] = payload.dob.strip()
+        update_fields["enrolled_students.$[elem].dob"] = payload.dob.strip()
     if payload.unique_code is not None:
-        update_fields["enrolled_students.$.unique_code"] = payload.unique_code.strip()
+        update_fields["enrolled_students.$[elem].unique_code"] = payload.unique_code.strip()
     if payload.assignment_datetime is not None:
-        update_fields["enrolled_students.$.assignment_datetime"] = payload.assignment_datetime
+        update_fields["enrolled_students.$[elem].assignment_datetime"] = payload.assignment_datetime
     if payload.duration_minutes is not None:
-        update_fields["enrolled_students.$.duration_minutes"] = int(payload.duration_minutes)
+        update_fields["enrolled_students.$[elem].duration_minutes"] = int(payload.duration_minutes)
 
     await db["courses"].update_one(
-        {
-            "_id": ObjectId(course_id),
-            "$or": [
-                {"enrolled_students.user_id": actual_user_id},
-                {"enrolled_students.email": candidate.get("email")}
-            ]
-        },
-        {"$set": update_fields}
+        {"_id": ObjectId(course_id)},
+        {"$set": update_fields},
+        array_filters=[{"$or": [{"elem.user_id": actual_user_id}, {"elem.email": candidate.get("email")}]}]
     )
 
     # Sync name and email with users collection if registered
@@ -331,13 +328,16 @@ async def service_schedule_candidate_assignment(
 
     course_doc = await db["courses"].find_one({
         "_id": ObjectId(course_id),
-        "enrolled_students.user_id": user_id,
+        "$or": [
+            {"enrolled_students.user_id": user_id},
+            {"enrolled_students.email": user_id},
+        ],
     })
     if not course_doc:
         raise HTTPException(status_code=404, detail="Enrollment record not found for this candidate")
 
     candidate = next(
-        (s for s in course_doc.get("enrolled_students", []) if s.get("user_id") == user_id),
+        (s for s in course_doc.get("enrolled_students", []) if s.get("user_id") == user_id or s.get("email") == user_id),
         None,
     )
     if not candidate:
@@ -346,20 +346,21 @@ async def service_schedule_candidate_assignment(
     token = candidate.get("assignment_token") or str(uuid.uuid4())
     unique_code = candidate.get("unique_code") or f"EXAM-{random.randint(100000, 999999)}"
     now = datetime.now(timezone.utc)
+    actual_user_id = candidate.get("user_id") or user_id
 
     update_fields = {
-        "enrolled_students.$.assignment_token": token,
-        "enrolled_students.$.unique_code": unique_code,
-        "enrolled_students.$.assignment_datetime": payload.assignment_datetime,
-        "enrolled_students.$.assignment_policy": payload.assignment_policy,
-        "enrolled_students.$.duration_minutes": payload.duration_minutes,
-        "enrolled_students.$.application_status": "shortlisted",
-        "enrolled_students.$.updated_at": now,
+        "enrolled_students.$[elem].assignment_token": token,
+        "enrolled_students.$[elem].unique_code": unique_code,
+        "enrolled_students.$[elem].assignment_datetime": payload.assignment_datetime,
+        "enrolled_students.$[elem].assignment_policy": payload.assignment_policy,
+        "enrolled_students.$[elem].duration_minutes": payload.duration_minutes,
+        "enrolled_students.$[elem].application_status": "shortlisted",
+        "enrolled_students.$[elem].updated_at": now,
     }
 
     email_sent = False
     if payload.send_email and candidate.get("email"):
-        update_fields["enrolled_students.$.assignment_email_sent_at"] = now
+        update_fields["enrolled_students.$[elem].assignment_email_sent_at"] = now
         try:
             email_sent = notify_assignment_scheduled(
                 email=candidate["email"],
@@ -376,23 +377,27 @@ async def service_schedule_candidate_assignment(
             print(f"[SCHEDULE EMAIL ERROR] {e}")
 
     await db["courses"].update_one(
-        {"_id": ObjectId(course_id), "enrolled_students.user_id": user_id},
+        {"_id": ObjectId(course_id)},
         {"$set": update_fields},
+        array_filters=[{"$or": [{"elem.user_id": actual_user_id}, {"elem.email": candidate.get("email")}]}]
     )
 
     # Sync updated duration and schedule with assignments collection if already generated
-    await db["assignments"].update_one(
-        {"assignment_token": token},
-        {"$set": {
-            "duration_minutes": payload.duration_minutes,
-            "assignment_datetime": payload.assignment_datetime,
-        }}
-    )
+    try:
+        await db["assignments"].update_one(
+            {"assignment_token": token},
+            {"$set": {
+                "duration_minutes": payload.duration_minutes,
+                "assignment_datetime": payload.assignment_datetime,
+            }}
+        )
+    except Exception as e:
+        print(f"[ASSIGNMENT SYNC NOTICE] {e}")
 
     return {
         "message": f"Assignment successfully scheduled for {candidate.get('name')}",
         "course_id": course_id,
-        "user_id": user_id,
+        "user_id": actual_user_id,
         "candidate_name": candidate.get("name"),
         "candidate_email": candidate.get("email"),
         "unique_code": unique_code,

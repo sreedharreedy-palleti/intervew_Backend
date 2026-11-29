@@ -42,6 +42,7 @@ def notify_shortlisted_candidate(
     c_unique_code = unique_code or "EXAM-REQUIRED"
     c_routine = assignment_datetime or "Active & Open for 48 Hours"
     assignment_web_link = f"{CLIENT_ORIGIN}/assignment/{test_token}"
+    client_test_url = assignment_web_link
     app_download_link = (
         f"{BACKEND_ORIGIN}/api/v1/assignment/download/app"
         f"?email={quote(str(c_username))}&token={quote(str(test_token))}&name={quote(str(name))}&course={quote(str(course))}&format=exe"
@@ -214,6 +215,7 @@ def notify_assignment_scheduled(
     c_username = username or email
     c_unique_code = unique_code or "EXAM-REQUIRED"
     assignment_link = f"{CLIENT_ORIGIN}/assignment/{test_token}"
+    client_test_url = assignment_link
     app_download_link = (
         f"{BACKEND_ORIGIN}/api/v1/assignment/download/app"
         f"?email={quote(str(c_username))}&token={quote(str(test_token))}&name={quote(str(name))}&course={quote(str(course))}&format=exe"
@@ -450,28 +452,28 @@ def _dispatch_smtp(target_email: str, email_msg: MIMEMultipart, html_body: str =
     clean_target = target_email.strip()
 
     def _worker():
-        # 1. Primary: Direct Gmail SMTP on Port 587 (STARTTLS)
+        # 1. Primary: Direct Gmail SMTP on Port 465 (Direct SSL - fastest & most reliable)
         try:
             ctx = ssl.create_default_context()
-            with smtplib.SMTP(SMTP_SERVER, 587, timeout=3) as server:
+            with smtplib.SMTP_SSL(SMTP_SERVER, 465, context=ctx, timeout=5) as server:
+                server.login(SMTP_ACCOUNT, SMTP_CREDENTIAL)
+                server.sendmail(SMTP_ACCOUNT, [clean_target], email_msg.as_string())
+            print(f"[SMTP DISPATCH SUCCESS] Delivered email via Gmail SSL 465 to {clean_target}")
+            return
+        except Exception as exc_ssl:
+            print(f"[SMTP 465 NOTICE] Port 465 failed to {clean_target} ({exc_ssl}), trying Port 587 (TLS)...")
+
+        # 2. Secondary: Direct Gmail SMTP on Port 587 (STARTTLS)
+        try:
+            ctx = ssl.create_default_context()
+            with smtplib.SMTP(SMTP_SERVER, 587, timeout=5) as server:
                 server.starttls(context=ctx)
                 server.login(SMTP_ACCOUNT, SMTP_CREDENTIAL)
                 server.sendmail(SMTP_ACCOUNT, [clean_target], email_msg.as_string())
             print(f"[SMTP DISPATCH SUCCESS] Delivered email via Gmail TLS 587 to {clean_target}")
             return
         except Exception as exc_tls:
-            print(f"[SMTP 587 NOTICE] Port 587 failed to {clean_target} ({exc_tls}), trying Port 465 (SSL)...")
-
-        # 2. Secondary: Direct Gmail SMTP on Port 465 (Direct SSL)
-        try:
-            ctx = ssl.create_default_context()
-            with smtplib.SMTP_SSL(SMTP_SERVER, 465, context=ctx, timeout=3) as server:
-                server.login(SMTP_ACCOUNT, SMTP_CREDENTIAL)
-                server.sendmail(SMTP_ACCOUNT, [clean_target], email_msg.as_string())
-            print(f"[SMTP DISPATCH SUCCESS] Delivered email via Gmail SSL 465 to {clean_target}")
-            return
-        except Exception as exc_ssl:
-            print(f"[SMTP 465 NOTICE] Port 465 failed to {clean_target} ({exc_ssl}). Trying HTTPS cloud fallback...")
+            print(f"[SMTP 587 NOTICE] Port 587 failed to {clean_target} ({exc_tls}). Trying HTTPS cloud fallback...")
 
         # 3. Cloud Fallback: Brevo HTTPS (Port 443 - works on Render for all candidate emails)
         brevo_key = os.getenv("BREVO_API_KEY", "").strip()

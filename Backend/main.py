@@ -17,6 +17,7 @@ else:
 from typing import Optional
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends, Request, Query
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
@@ -63,6 +64,22 @@ app.include_router(users_router, prefix="/api/v1/user")
 app.include_router(assignment_router, prefix="/api/v1/assignment")
 app.include_router(interview_router, prefix="/api/v1/interview")
 app.include_router(chatbot_router, prefix="/api/v1/chatbot")
+
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    origin = request.headers.get("origin") or "*"
+    print(f"[UNHANDLED EXCEPTION] {request.method} {request.url.path}: {exc}")
+    return JSONResponse(
+        status_code=500,
+        content={"detail": f"Internal server error: {str(exc)}"},
+        headers={
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Credentials": "true",
+            "Access-Control-Allow-Methods": "*",
+            "Access-Control-Allow-Headers": "*",
+        },
+    )
 
 
 # Backward-compatible route for any legacy resume URLs stored in DB
