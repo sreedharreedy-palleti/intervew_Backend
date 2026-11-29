@@ -26,22 +26,22 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 
 # Copy dependency definition first for optimal Docker layer caching
-COPY requirements.txt .
+COPY Backend/requirements.txt .
 
 # 1. Upgrade pip
-# 2. Install lightweight CPU PyTorch & Torchvision (avoids downloading 3GB of unused CUDA binaries)
+# 2. Install lightweight CPU PyTorch & Torchvision
 # 3. Install remaining application dependencies
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu torch torchvision && \
     pip install --no-cache-dir -r requirements.txt
 
 # Copy backend application source code
-COPY . /app
+COPY Backend /app
 
 # Expose FastAPI application port
 EXPOSE 8000
 
-# Health check to ensure FastAPI is up and answering
+# Health check
 HEALTHCHECK --interval=20s --timeout=5s --start-period=15s --retries=3 \
     CMD curl -f http://localhost:8000/ || exit 1
 

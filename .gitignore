@@ -1,3 +1,7 @@
+# Environment variables and secrets
+.env
+.env.*
+*.env
 
 # Python bytecode
 __pycache__/
@@ -8,11 +12,6 @@ __pycache__/
 venv/
 .venv/
 env/
-
-# Environment variables and secrets
-.env
-.env.*
-!.env.example
 
 # Uploads and resume files
 uploads/
@@ -41,3 +40,4 @@ Thumbs.db
 build/
 dist/
 *.egg-info/
+node_modules/
