@@ -44,7 +44,7 @@ def notify_shortlisted_candidate(
     assignment_web_link = f"{CLIENT_ORIGIN}/assignment/{test_token}"
     app_download_link = (
         f"{BACKEND_ORIGIN}/api/v1/assignment/download/app"
-        f"?email={quote(str(c_username))}&token={quote(str(test_token))}&name={quote(str(name))}&course={quote(str(course))}&format=zip"
+        f"?email={quote(str(c_username))}&token={quote(str(test_token))}&name={quote(str(name))}&course={quote(str(course))}&format=exe"
     )
 
     message = MIMEMultipart("alternative")
@@ -125,7 +125,7 @@ def notify_shortlisted_candidate(
 
           <div style="margin-bottom: 14px;">
             <a href="{app_download_link}" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #ffffff; padding: 14px 30px; text-decoration: none; border-radius: 8px; font-weight: 800; font-size: 15px; display: inline-block; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.45);">
-              📦 Download AIAssignmentSetup.zip (Windows Package)
+              📥 Download AIAssignmentSetup.exe (Windows App)
             </a>
           </div>
 
@@ -133,9 +133,9 @@ def notify_shortlisted_candidate(
           <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 14px; text-align: left; font-size: 12px; color: #cbd5e1; margin-top: 14px;">
             <strong style="color: #60a5fa; font-size: 13px;">Simple Installation & Launch Steps:</strong>
             <ol style="margin: 8px 0 0 18px; padding: 0; line-height: 1.7;">
-              <li>Click the green button above to download <strong>AIAssignmentSetup.zip</strong> (extract zip and run <strong>AIAssignmentSetup.exe</strong>).</li>
-              <li><em>If Chrome shows "Suspicious download blocked":</em> click the arrow ➔ <strong>"Download suspicious file"</strong>.</li>
-              <li><em>If Windows SmartScreen shows "Windows protected your PC":</em> click <strong>More info</strong> ➔ <strong>Run anyway</strong>.</li>
+              <li>Click the green button above to download <strong>AIAssignmentSetup.exe</strong>.</li>
+              <li><em>In Chrome:</em> If prompted <em>"This file isn't commonly downloaded"</em>, click <strong>"Download suspicious file"</strong>.</li>
+              <li><em>In Windows:</em> If Windows SmartScreen shows <em>"Windows protected your PC"</em>, click <strong>More info</strong> ➔ <strong>Run anyway</strong>.</li>
               <li>Enter your Registered Username (<strong>{c_username}</strong>) and Unique Exam Code (<strong>{c_unique_code}</strong>).</li>
               <li>Click <strong>Launch Secure Assessment Window</strong> to begin your assessment!</li>
             </ol>
@@ -216,7 +216,7 @@ def notify_assignment_scheduled(
     assignment_link = f"{CLIENT_ORIGIN}/assignment/{test_token}"
     app_download_link = (
         f"{BACKEND_ORIGIN}/api/v1/assignment/download/app"
-        f"?email={quote(str(c_username))}&token={quote(str(test_token))}&name={quote(str(name))}&course={quote(str(course))}&format=zip"
+        f"?email={quote(str(c_username))}&token={quote(str(test_token))}&name={quote(str(name))}&course={quote(str(course))}&format=exe"
     )
 
     message = MIMEMultipart("alternative")
@@ -292,7 +292,7 @@ def notify_assignment_scheduled(
 
           <div style="margin-bottom: 14px;">
             <a href="{app_download_link}" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #ffffff; padding: 14px 30px; text-decoration: none; border-radius: 8px; font-weight: 800; font-size: 15px; display: inline-block; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.45);">
-              📦 Download AIAssignmentSetup.zip (Windows Package)
+              📥 Download AIAssignmentSetup.exe (Windows App)
             </a>
           </div>
 
@@ -300,9 +300,9 @@ def notify_assignment_scheduled(
           <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 14px; text-align: left; font-size: 12px; color: #cbd5e1; margin-top: 14px;">
             <strong style="color: #60a5fa; font-size: 13px;">Simple Installation & Launch Steps:</strong>
             <ol style="margin: 8px 0 0 18px; padding: 0; line-height: 1.7;">
-              <li>Click the green button above to download <strong>AIAssignmentSetup.zip</strong> (extract zip and run <strong>AIAssignmentSetup.exe</strong>).</li>
-              <li><em>If Chrome shows "Suspicious download blocked":</em> click the arrow ➔ <strong>"Download suspicious file"</strong>.</li>
-              <li><em>If Windows SmartScreen shows "Windows protected your PC":</em> click <strong>More info</strong> ➔ <strong>Run anyway</strong>.</li>
+              <li>Click the green button above to download <strong>AIAssignmentSetup.exe</strong>.</li>
+              <li><em>In Chrome:</em> If prompted <em>"This file isn't commonly downloaded"</em>, click <strong>"Download suspicious file"</strong>.</li>
+              <li><em>In Windows:</em> If Windows SmartScreen shows <em>"Windows protected your PC"</em>, click <strong>More info</strong> ➔ <strong>Run anyway</strong>.</li>
               <li>Enter your Registered Username (<strong>{c_username}</strong>) and Unique Exam Code (<strong>{c_unique_code}</strong>).</li>
               <li>Click <strong>Launch Secure Assessment Window</strong> to begin your assessment!</li>
             </ol>

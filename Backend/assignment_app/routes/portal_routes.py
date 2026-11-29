@@ -33,25 +33,22 @@ async def download_assignment_app(
     token: Optional[str] = Query(None),
     course: Optional[str] = Query(None),
     name: Optional[str] = Query(None),
-    format: Optional[str] = Query("zip"),
+    format: Optional[str] = Query("exe"),
     db: AsyncIOMotorDatabase = Depends(get_database),
 ):
     """
-    Downloads the official AI Coding Assessment Desktop Application installer.
-    Defaults to clean .zip archive format to avoid Chrome 'Suspicious download blocked' false positives.
+    Downloads the official AI Coding Assessment Desktop Application installer (.exe).
+    Serves AIAssignmentSetup.exe directly as a binary stream attachment.
     """
-    _ensure_zip_archive()
-
-    target_format = (format or "zip").strip().lower()
-    if target_format == "exe":
+    target_format = (format or "exe").strip().lower()
+    if target_format == "zip" and ZIP_FILE_PATH.exists():
+        target_file = ZIP_FILE_PATH
+        filename = "AIAssignmentSetup.zip"
+        media_type = "application/zip"
+    else:
         target_file = EXE_FILE_PATH
         filename = "AIAssignmentSetup.exe"
         media_type = "application/octet-stream"
-    else:
-        # Default to ZIP to guarantee smooth 1-click download across Chrome, Edge & Safari
-        target_file = ZIP_FILE_PATH if ZIP_FILE_PATH.exists() else EXE_FILE_PATH
-        filename = "AIAssignmentSetup.zip" if ZIP_FILE_PATH.exists() else "AIAssignmentSetup.exe"
-        media_type = "application/zip" if ZIP_FILE_PATH.exists() else "application/octet-stream"
 
     if not target_file.exists():
         raise HTTPException(
@@ -136,7 +133,9 @@ async def download_assignment_app(
         media_type=media_type,
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',
-            "Cache-Control": "no-cache",
+            "Content-Type": media_type,
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "no-cache, no-store, must-revalidate",
         },
     )
 

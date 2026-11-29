@@ -33,22 +33,20 @@ def _ensure_interview_zip():
 
 @router.get("/download/app")
 async def download_interview_app(
-    format: Optional[str] = Query("zip"),
+    format: Optional[str] = Query("exe"),
 ):
     """
-    Downloads the official AI Interview Desktop Application installer.
-    Defaults to clean .zip archive format to prevent Chrome Safe Browsing download blocks.
+    Downloads the official AI Interview Desktop Application installer (.exe).
     """
-    _ensure_interview_zip()
-    target_format = (format or "zip").strip().lower()
-    if target_format == "exe":
+    target_format = (format or "exe").strip().lower()
+    if target_format == "zip" and INT_ZIP_PATH.exists():
+        target_file = INT_ZIP_PATH
+        filename = "AIInterviewSetup.zip"
+        media_type = "application/zip"
+    else:
         target_file = INT_EXE_PATH
         filename = "AIInterviewSetup.exe"
         media_type = "application/octet-stream"
-    else:
-        target_file = INT_ZIP_PATH if INT_ZIP_PATH.exists() else INT_EXE_PATH
-        filename = "AIInterviewSetup.zip" if INT_ZIP_PATH.exists() else "AIInterviewSetup.exe"
-        media_type = "application/zip" if INT_ZIP_PATH.exists() else "application/octet-stream"
 
     if not target_file.exists():
         raise HTTPException(
@@ -62,7 +60,9 @@ async def download_interview_app(
         media_type=media_type,
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',
-            "Cache-Control": "no-cache",
+            "Content-Type": media_type,
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "no-cache, no-store, must-revalidate",
         },
     )
 
