@@ -23,6 +23,8 @@ def build():
     os.makedirs(dist_dir, exist_ok=True)
     os.makedirs(backend_downloads, exist_ok=True)
 
+    version_file = os.path.join(this_dir, "version_info.txt")
+
     cmd = [
         sys.executable,
         "-m",
@@ -39,6 +41,8 @@ def build():
         "--clean",
         "-y",
     ]
+    if os.path.exists(version_file):
+        cmd.extend(["--version-file", version_file])
 
     print(f"[*] Building AI Technical Interview executable...")
     print(f"[*] Command: {' '.join(cmd)}")
