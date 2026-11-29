@@ -7,7 +7,10 @@ import subprocess
 import webbrowser
 from typing import Optional, List
 
-from .config import CHROME_PATHS, EDGE_PATHS, SECURE_FLAGS, USER_DATA_DIR
+try:
+    from .config import CHROME_PATHS, EDGE_PATHS, SECURE_FLAGS, USER_DATA_DIR
+except (ImportError, ValueError):
+    from config import CHROME_PATHS, EDGE_PATHS, SECURE_FLAGS, USER_DATA_DIR
 
 
 def find_browser() -> Optional[str]:

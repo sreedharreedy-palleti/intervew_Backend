@@ -23,15 +23,10 @@ def build():
     os.makedirs(dist_dir, exist_ok=True)
     os.makedirs(backend_downloads, exist_ok=True)
 
-    pyinstaller_exe = "pyinstaller"
-    py_scripts_pyinstaller = os.path.expandvars(
-        r"%LocalAppData%\Python\pythoncore-3.14-64\Scripts\pyinstaller.exe"
-    )
-    if os.path.exists(py_scripts_pyinstaller):
-        pyinstaller_exe = py_scripts_pyinstaller
-
     cmd = [
-        pyinstaller_exe,
+        sys.executable,
+        "-m",
+        "PyInstaller",
         "--onefile",
         "--noconsole",
         "--name",

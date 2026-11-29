@@ -7,14 +7,27 @@ Step 3: AI Voice Interview Room
 Step 4: Real-time Evaluation & Score Report
 """
 
+import os
 import sys
 from typing import List
 
-from .config import FRONTEND_URL, USER_DATA_DIR, APP_TITLE
-from .browser_launcher import find_browser, launch_interview_window
-from .shortcut_creator import create_desktop_shortcut
-from .permission_manager import preconfigure_browser_profile
-from .installer_gui import prompt_permissions_wizard
+# Ensure current directory is in sys.path for direct script / PyInstaller execution
+_current_dir = os.path.abspath(os.path.dirname(__file__))
+if _current_dir not in sys.path:
+    sys.path.insert(0, _current_dir)
+
+try:
+    from .config import FRONTEND_URL, USER_DATA_DIR, APP_TITLE
+    from .browser_launcher import find_browser, launch_interview_window
+    from .shortcut_creator import create_desktop_shortcut
+    from .permission_manager import preconfigure_browser_profile
+    from .installer_gui import prompt_permissions_wizard
+except (ImportError, ValueError):
+    from config import FRONTEND_URL, USER_DATA_DIR, APP_TITLE
+    from browser_launcher import find_browser, launch_interview_window
+    from shortcut_creator import create_desktop_shortcut
+    from permission_manager import preconfigure_browser_profile
+    from installer_gui import prompt_permissions_wizard
 
 
 def resolve_target_url(args: List[str]) -> str:
