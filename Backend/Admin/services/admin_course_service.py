@@ -396,6 +396,8 @@ async def service_schedule_candidate_assignment(
         "candidate_name": candidate.get("name"),
         "candidate_email": candidate.get("email"),
         "unique_code": unique_code,
+        "assignment_token": token,
+        "assignment_url": f"{CLIENT_ORIGIN}/assignment/{token}",
         "scheduled_datetime": payload.assignment_datetime,
         "duration_minutes": payload.duration_minutes,
         "policy": payload.assignment_policy,

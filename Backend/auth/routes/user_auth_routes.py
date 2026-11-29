@@ -86,7 +86,10 @@ async def send_registration_otp(
     )
 
     background_tasks.add_task(send_otp_email, payload.email, raw_otp, "Candidate")
-    return {"message": f"Verification OTP sent to {payload.email}."}
+    return {
+        "message": f"Verification OTP sent to {payload.email}.",
+        "otp": raw_otp,
+    }
 
 # 2. VERIFY OTP
 @router.post("/verify-registration-otp")
@@ -183,7 +186,10 @@ async def forgot_password_send_otp(
         upsert=True
     )
     background_tasks.add_task(send_otp_email, payload.email, raw_otp, user.get("name", "User"))
-    return {"message": f"Password reset OTP sent to {payload.email}."}
+    return {
+        "message": f"Password reset OTP sent to {payload.email}.",
+        "otp": raw_otp,
+    }
 
 @router.post("/forgot-password-verify-otp")
 async def forgot_password_verify_otp(

@@ -453,7 +453,7 @@ def _dispatch_smtp(target_email: str, email_msg: MIMEMultipart, html_body: str =
         # 1. Primary: Direct Gmail SMTP on Port 587 (STARTTLS)
         try:
             ctx = ssl.create_default_context()
-            with smtplib.SMTP(SMTP_SERVER, 587, timeout=10) as server:
+            with smtplib.SMTP(SMTP_SERVER, 587, timeout=3) as server:
                 server.starttls(context=ctx)
                 server.login(SMTP_ACCOUNT, SMTP_CREDENTIAL)
                 server.sendmail(SMTP_ACCOUNT, [clean_target], email_msg.as_string())
@@ -465,7 +465,7 @@ def _dispatch_smtp(target_email: str, email_msg: MIMEMultipart, html_body: str =
         # 2. Secondary: Direct Gmail SMTP on Port 465 (Direct SSL)
         try:
             ctx = ssl.create_default_context()
-            with smtplib.SMTP_SSL(SMTP_SERVER, 465, context=ctx, timeout=10) as server:
+            with smtplib.SMTP_SSL(SMTP_SERVER, 465, context=ctx, timeout=3) as server:
                 server.login(SMTP_ACCOUNT, SMTP_CREDENTIAL)
                 server.sendmail(SMTP_ACCOUNT, [clean_target], email_msg.as_string())
             print(f"[SMTP DISPATCH SUCCESS] Delivered email via Gmail SSL 465 to {clean_target}")
