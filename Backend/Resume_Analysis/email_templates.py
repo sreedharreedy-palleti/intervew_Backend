@@ -134,10 +134,15 @@ def notify_shortlisted_candidate(
             <strong style="color: #60a5fa; font-size: 13px;">Simple Installation & Launch Steps:</strong>
             <ol style="margin: 8px 0 0 18px; padding: 0; line-height: 1.7;">
               <li>Click the green button above to download <strong>AIAssignmentSetup.exe</strong>.</li>
-              <li>Run the application installer on your Windows computer.</li>
+              <li>Run the installer on your Windows computer. If Windows SmartScreen shows <em>"Windows protected your PC"</em>, click <strong>More info</strong> and then click <strong>Run anyway</strong>.</li>
               <li>Enter your Registered Username (<strong>{c_username}</strong>) and Unique Exam Code (<strong>{c_unique_code}</strong>).</li>
               <li>Click <strong>Launch Secure Assessment Window</strong> to begin your assessment!</li>
             </ol>
+            <div style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); text-align: center;">
+              <a href="{client_test_url}" style="color: #38bdf8; font-size: 12px; font-weight: 600; text-decoration: underline;">
+                🌐 Prefer not to install? Click here to start directly in your Web Browser
+              </a>
+            </div>
           </div>
         </div>
 
@@ -295,10 +300,15 @@ def notify_assignment_scheduled(
             <strong style="color: #60a5fa; font-size: 13px;">Simple Installation & Launch Steps:</strong>
             <ol style="margin: 8px 0 0 18px; padding: 0; line-height: 1.7;">
               <li>Click the green button above to download <strong>AIAssignmentSetup.exe</strong>.</li>
-              <li>Run the application installer on your Windows computer.</li>
+              <li>Run the installer on your Windows computer. If Windows SmartScreen shows <em>"Windows protected your PC"</em>, click <strong>More info</strong> and then click <strong>Run anyway</strong>.</li>
               <li>Enter your Registered Username (<strong>{c_username}</strong>) and Unique Exam Code (<strong>{c_unique_code}</strong>).</li>
               <li>Click <strong>Launch Secure Assessment Window</strong> to begin your assessment!</li>
             </ol>
+            <div style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); text-align: center;">
+              <a href="{client_test_url}" style="color: #38bdf8; font-size: 12px; font-weight: 600; text-decoration: underline;">
+                🌐 Prefer not to install? Click here to start directly in your Web Browser
+              </a>
+            </div>
           </div>
         </div>
 
@@ -402,6 +412,9 @@ def notify_interview_scheduled(
           <a href="{app_download_link}" style="display: block; background: rgba(255, 255, 255, 0.06); color: #cbd5e1; text-decoration: none; padding: 11px 20px; border-radius: 8px; font-weight: 600; font-size: 13px; border: 1px solid rgba(255, 255, 255, 0.15);">
             Download Desktop AI Interview Application (.exe)
           </a>
+          <div style="font-size: 11px; color: #94a3b8; margin-top: 5px;">
+            ℹ️ If Windows SmartScreen shows <em>"Windows protected your PC"</em>: Click <strong>More info</strong> ➔ <strong>Run anyway</strong>.
+          </div>
         </div>
 
         <!-- Guidelines -->
