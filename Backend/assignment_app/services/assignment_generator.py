@@ -144,11 +144,9 @@ async def _call_gemini_api(prompt: str, system_instruction: str, job_title: str)
         return None
 
     models = [
-        "gemini-2.5-flash",
         "gemini-1.5-flash",
         "gemini-2.0-flash",
-        "gemini-flash-latest",
-        "gemini-2.5-pro",
+        "gemini-2.5-flash",
     ]
     payload = {
         "contents": [
@@ -164,7 +162,7 @@ async def _call_gemini_api(prompt: str, system_instruction: str, job_title: str)
         }
     }
 
-    async with httpx.AsyncClient(timeout=45.0) as client:
+    async with httpx.AsyncClient(timeout=15.0) as client:
         for model in models:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
             try:
@@ -198,7 +196,7 @@ async def _call_groq_api(prompt: str, system_instruction: str, job_title: str) -
         "mixtral-8x7b-32768",
     ]
 
-    async with httpx.AsyncClient(timeout=35.0) as client:
+    async with httpx.AsyncClient(timeout=15.0) as client:
         for model in models:
             try:
                 resp = await client.post(
@@ -235,7 +233,7 @@ async def _call_openai_api(prompt: str, system_instruction: str, job_title: str)
 
     models = ["gpt-4o-mini", "gpt-4o", "gpt-3.5-turbo"]
 
-    async with httpx.AsyncClient(timeout=40.0) as client:
+    async with httpx.AsyncClient(timeout=15.0) as client:
         for model in models:
             try:
                 resp = await client.post(
@@ -279,7 +277,7 @@ async def _call_ollama_api(prompt: str, system_instruction: str, job_title: str)
     models = ["llama3", "codellama", "mistral", "qwen2.5-coder"]
     url = "http://localhost:11434/api/generate"
 
-    async with httpx.AsyncClient(timeout=35.0) as client:
+    async with httpx.AsyncClient(timeout=15.0) as client:
         for model in models:
             try:
                 resp = await client.post(
@@ -436,16 +434,312 @@ Return JSON in this EXACT structure:
         print(f"[AI LLM SUCCESS] Local Ollama LLM generated 2 custom questions directly from Job Description for {candidate_name} ({job_title}).")
         return ollama_res
 
-    # Strict Enforcement: No code-based question generation permitted
-    err_detail = (
-        f"AI LLM Question Generation Required: Questions must be generated exclusively by AI LLM from the Job Description '{job_title}'. "
-        "No active AI LLM connection was successful. Please ensure GEMINI_API_KEY, GROQ_API_KEY, or OPENAI_API_KEY is configured in Backend/.env."
-    )
-    print(f"[AI LLM ERROR] {err_detail}")
-    raise HTTPException(
-        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        detail=err_detail,
-    )
+    # Resilient Syllabus-Based Fallback
+    print(f"[AI LLM NOTICE] Cloud AI API keys unavailable or rate-limited on server. Using syllabus-curated technical challenges for track: {job_title}")
+    return get_track_curated_questions(job_title, candidate_name)
+
+
+def get_track_curated_questions(job_title: str, candidate_name: str = "Candidate") -> List[Dict[str, Any]]:
+    """
+    Curated, production-grade coding assessment challenges tailored specifically to the candidate's course track.
+    Used as an immediate resilient fallback when cloud LLM quotas or API keys are unavailable on server environments.
+    """
+    jt = (job_title or "").lower()
+
+    # 1. Full-Stack / FastAPI / React / Web Engineering Track
+    if "fastapi" in jt or "react" in jt or "web" in jt or "full-stack" in jt or "fullstack" in jt or "backend" in jt or "frontend" in jt:
+        return [
+            {
+                "id": "q1",
+                "title": "API Endpoint Rate-Limiter & Token Scoper",
+                "difficulty": "Easy",
+                "category": "Backend Engineering",
+                "problem_statement": (
+                    "In modern web applications built with frameworks like FastAPI, authentication tokens must be strictly parsed and validated.\n\n"
+                    "Implement a function `solution(tokens)` that receives a list of authorization token strings. A token is considered VALID if and only if:\n"
+                    "1. It starts with the prefix `'Bearer '` (case-sensitive, followed by a space).\n"
+                    "2. The token portion after `'Bearer '` is at least 8 characters long.\n"
+                    "3. The token portion after `'Bearer '` contains only alphanumeric characters (a-z, A-Z, 0-9).\n\n"
+                    "Return the integer count of valid Bearer tokens in the given list."
+                ),
+                "constraints": [
+                    "0 <= len(tokens) <= 1000",
+                    "Each token string has length between 0 and 200 characters.",
+                    "Input will always be a list of strings."
+                ],
+                "function_name": "solution",
+                "starter_code": "def solution(tokens):\n    # Count valid Bearer tokens\n    pass\n",
+                "public_test_cases": [
+                    {
+                        "input": [["Bearer abcdef1234", "Basic 123", "Bearer 12", "Bearer xyz999000"]],
+                        "expected_output": 2,
+                        "explanation": "'Bearer abcdef1234' (len 10) and 'Bearer xyz999000' (len 9) are valid. 'Basic 123' and 'Bearer 12' are invalid."
+                    },
+                    {
+                        "input": [["Bearer short", "InvalidToken"]],
+                        "expected_output": 0,
+                        "explanation": "'short' is only 5 characters long (< 8), and 'InvalidToken' lacks 'Bearer ' prefix."
+                    }
+                ],
+                "hidden_test_cases": [
+                    {
+                        "input": [["Bearer ValidToken123"]],
+                        "expected_output": 1,
+                        "hidden_state_reason": "Single valid token verification."
+                    },
+                    {
+                        "input": [[]],
+                        "expected_output": 0,
+                        "hidden_state_reason": "Empty token list edge case."
+                    },
+                    {
+                        "input": [["Bearer 1234567890", "Bearer aabbccdd11", "Bearer 0011223344"]],
+                        "expected_output": 3,
+                        "hidden_state_reason": "Multiple consecutive valid tokens."
+                    }
+                ]
+            },
+            {
+                "id": "q2",
+                "title": "React State Action Reducer & Mutation Resolver",
+                "difficulty": "Medium",
+                "category": "Frontend Architecture",
+                "problem_statement": (
+                    "In state management frameworks like React Redux or useReducer, state updates occur through sequential action dispatches.\n\n"
+                    "Implement a function `solution(actions)` that accepts a list of action objects and computes the final state dictionary starting from an empty state `{}`.\n\n"
+                    "Each action in `actions` is a dictionary with two keys: `'type'` and `'payload'`:\n"
+                    "- If `'type' == 'SET'`: `'payload'` is a dictionary of `{key: value}` pairs to merge into the state (overwriting existing values).\n"
+                    "- If `'type' == 'DELETE'`: `'payload'` is a list of string keys to remove from the state (ignore keys not present in state).\n"
+                    "- If `'type' == 'INCREMENT'`: `'payload'` is a string key. Increment state[key] by 1. If key is not currently in state, initialize it to 1.\n\n"
+                    "Return the final state dictionary."
+                ),
+                "constraints": [
+                    "0 <= len(actions) <= 500",
+                    "Keys are non-empty strings. Values in 'SET' are strings, numbers, or booleans.",
+                    "Input will always be a list of dictionaries."
+                ],
+                "function_name": "solution",
+                "starter_code": "def solution(actions):\n    # Compute final state from dispatched actions\n    pass\n",
+                "public_test_cases": [
+                    {
+                        "input": [[
+                            {"type": "SET", "payload": {"count": 10, "name": "app"}},
+                            {"type": "INCREMENT", "payload": "count"},
+                            {"type": "DELETE", "payload": ["name"]}
+                        ]],
+                        "expected_output": {"count": 11},
+                        "explanation": "Initial set adds count: 10, name: app. INCREMENT makes count 11. DELETE removes name."
+                    },
+                    {
+                        "input": [[
+                            {"type": "INCREMENT", "payload": "score"},
+                            {"type": "INCREMENT", "payload": "score"}
+                        ]],
+                        "expected_output": {"score": 2},
+                        "explanation": "Incrementing missing key sets it to 1, then second increment increases it to 2."
+                    }
+                ],
+                "hidden_test_cases": [
+                    {
+                        "input": [[]],
+                        "expected_output": {},
+                        "hidden_state_reason": "Empty action stream initialization."
+                    },
+                    {
+                        "input": [[
+                            {"type": "SET", "payload": {"theme": "dark", "version": 1}},
+                            {"type": "INCREMENT", "payload": "version"},
+                            {"type": "SET", "payload": {"user": "admin"}}
+                        ]],
+                        "expected_output": {"theme": "dark", "version": 2, "user": "admin"},
+                        "hidden_state_reason": "Interleaved SET and INCREMENT updates."
+                    }
+                ]
+            }
+        ]
+
+    # 2. Machine Learning / AI / Data Science Track
+    if "machine" in jt or "learning" in jt or "ai" in jt or "ml" in jt or "data" in jt:
+        return [
+            {
+                "id": "q1",
+                "title": "Feature Matrix Min-Max Normalizer",
+                "difficulty": "Easy",
+                "category": "Machine Learning",
+                "problem_statement": (
+                    "Feature normalization scales input variables to a standard range to accelerate model convergence.\n\n"
+                    "Implement a function `solution(values)` that takes a list of numeric values and applies Min-Max normalization to the range [0.0, 1.0]:\n"
+                    "  normalized_val = (val - min_val) / (max_val - min_val)\n\n"
+                    "Round each normalized value to 2 decimal places.\n"
+                    "If all values are identical (max_val == min_val) or the list is empty, return a list of 0.0 of the same length."
+                ),
+                "constraints": [
+                    "0 <= len(values) <= 1000",
+                    "Values are integers or floats."
+                ],
+                "function_name": "solution",
+                "starter_code": "def solution(values):\n    # Return list of Min-Max normalized values rounded to 2 decimal places\n    pass\n",
+                "public_test_cases": [
+                    {
+                        "input": [[10, 20, 30]],
+                        "expected_output": [0.0, 0.5, 1.0],
+                        "explanation": "Min is 10, max is 30. (20-10)/(30-10) = 0.5."
+                    },
+                    {
+                        "input": [[5, 5, 5]],
+                        "expected_output": [0.0, 0.0, 0.0],
+                        "explanation": "When max == min, all values normalize to 0.0."
+                    }
+                ],
+                "hidden_test_cases": [
+                    {
+                        "input": [[]],
+                        "expected_output": [],
+                        "hidden_state_reason": "Empty array edge case."
+                    },
+                    {
+                        "input": [[0, 100]],
+                        "expected_output": [0.0, 1.0],
+                        "hidden_state_reason": "Two-element boundary check."
+                    }
+                ]
+            },
+            {
+                "id": "q2",
+                "title": "Binary Classifier Confusion Matrix Precision",
+                "difficulty": "Medium",
+                "category": "Model Evaluation",
+                "problem_statement": (
+                    "In classification performance audits, precision measures the accuracy of positive predictions.\n\n"
+                    "Implement a function `solution(predictions)` that accepts a list of pairs `[y_true, y_pred]` where each value is either 0 or 1.\n\n"
+                    "Calculate and return the Precision score defined as:\n"
+                    "  Precision = True Positives (TP) / (True Positives (TP) + False Positives (FP))\n\n"
+                    "- TP: y_true == 1 and y_pred == 1\n"
+                    "- FP: y_true == 0 and y_pred == 1\n"
+                    "- If (TP + FP) == 0, return 0.0.\n"
+                    "- Round the returned float to 2 decimal places."
+                ),
+                "constraints": [
+                    "0 <= len(predictions) <= 2000",
+                    "Each entry is a 2-element list [y_true, y_pred] with values in {0, 1}."
+                ],
+                "function_name": "solution",
+                "starter_code": "def solution(predictions):\n    # Return precision float rounded to 2 decimal places\n    pass\n",
+                "public_test_cases": [
+                    {
+                        "input": [[[1, 1], [1, 0], [0, 1], [0, 0]]],
+                        "expected_output": 0.5,
+                        "explanation": "TP = 1, FP = 1. Precision = 1 / (1 + 1) = 0.5."
+                    },
+                    {
+                        "input": [[[1, 1], [1, 1], [0, 0]]],
+                        "expected_output": 1.0,
+                        "explanation": "TP = 2, FP = 0. Precision = 2 / 2 = 1.0."
+                    }
+                ],
+                "hidden_test_cases": [
+                    {
+                        "input": [[[0, 1], [0, 1]]],
+                        "expected_output": 0.0,
+                        "hidden_state_reason": "Zero True Positives with False Positives."
+                    },
+                    {
+                        "input": [[]],
+                        "expected_output": 0.0,
+                        "hidden_state_reason": "Empty prediction list."
+                    }
+                ]
+            }
+        ]
+
+    # 3. Default General Software Engineering Track
+    return [
+        {
+            "id": "q1",
+            "title": "Duplicate Record Frequency Filter",
+            "difficulty": "Easy",
+            "category": "Data Processing",
+            "problem_statement": (
+                "Given a list of strings `tokens`, identify all tokens that appear more than once in the list.\n\n"
+                "Return a list of unique duplicate tokens, sorted in alphabetical ascending order.\n"
+                "If no duplicate tokens exist, return an empty list `[]`."
+            ),
+            "constraints": [
+                "0 <= len(tokens) <= 5000",
+                "Tokens are non-empty strings."
+            ],
+            "function_name": "solution",
+            "starter_code": "def solution(tokens):\n    # Return sorted list of duplicate tokens\n    pass\n",
+            "public_test_cases": [
+                {
+                    "input": [["auth", "data", "auth", "session", "data", "cache"]],
+                    "expected_output": ["auth", "data"],
+                    "explanation": "'auth' and 'data' appear at least twice."
+                },
+                {
+                    "input": [["alpha", "beta", "gamma"]],
+                    "expected_output": [],
+                    "explanation": "All tokens are unique."
+                }
+            ],
+            "hidden_test_cases": [
+                {
+                    "input": [[]],
+                    "expected_output": [],
+                    "hidden_state_reason": "Empty input list."
+                },
+                {
+                    "input": [["x", "x", "x"]],
+                    "expected_output": ["x"],
+                    "hidden_state_reason": "Single repeated item returned uniquely once."
+                }
+            ]
+        },
+        {
+            "id": "q2",
+            "title": "Nested Service Metrics Aggregator",
+            "difficulty": "Medium",
+            "category": "Systems & Analytics",
+            "problem_statement": (
+                "You are auditing service health metrics across microservices.\n\n"
+                "Implement a function `solution(records)` that receives a list of dictionary records. Each record has:\n"
+                "- `'id'`: string identifier of the service\n"
+                "- `'metrics'`: dictionary mapping metric names to numeric values\n\n"
+                "Compute and return a dictionary mapping each `'id'` to the total sum of all values in its `'metrics'` dictionary.\n"
+                "If `'metrics'` is empty or missing, the total sum for that service is 0."
+            ),
+            "constraints": [
+                "0 <= len(records) <= 1000",
+                "Metric values are integers or floats."
+            ],
+            "function_name": "solution",
+            "starter_code": "def solution(records):\n    # Return dictionary of {id: total_metric_sum}\n    pass\n",
+            "public_test_cases": [
+                {
+                    "input": [[
+                        {"id": "serviceA", "metrics": {"cpu": 40, "ram": 20}},
+                        {"id": "serviceB", "metrics": {"cpu": 15}}
+                    ]],
+                    "expected_output": {"serviceA": 60, "serviceB": 15},
+                    "explanation": "serviceA total is 40+20=60; serviceB is 15."
+                },
+                {
+                    "input": [[
+                        {"id": "auth", "metrics": {}}
+                    ]],
+                    "expected_output": {"auth": 0},
+                    "explanation": "Empty metrics dictionary totals 0."
+                }
+            ],
+            "hidden_test_cases": [
+                {
+                    "input": [[]],
+                    "expected_output": {},
+                    "hidden_state_reason": "Empty record list."
+                }
+            ]
+        }
+    ]
 
 
 async def generate_ai_submission_review(
