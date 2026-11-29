@@ -14,7 +14,7 @@ from Admin.schemas.admin_course_schemas import (
     ScheduleAssignmentRequest,
 )
 
-CLIENT_ORIGIN = os.getenv("FRONTEND_URL", "http://localhost:5173")
+CLIENT_ORIGIN = os.getenv("FRONTEND_URL") or "https://aiintervew.netlify.app"
 
 def _dedup_roster(students: list) -> list:
     seen = set()

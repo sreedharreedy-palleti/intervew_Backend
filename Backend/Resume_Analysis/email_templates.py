@@ -14,7 +14,7 @@ SMTP_PORT = int(os.getenv("SMTP_PORT", 587))
 SMTP_ACCOUNT = os.getenv("SMTP_USER", "rnani7046@gmail.com")
 SMTP_CREDENTIAL = os.getenv("SMTP_PASSWORD", "cqxa zaam jkkd xwhb").replace(" ", "")
 SENDER_DISPLAY = os.getenv("EMAILS_FROM_NAME", "AI Interview Platform")
-CLIENT_ORIGIN = os.getenv("FRONTEND_URL", "http://localhost:5173")
+CLIENT_ORIGIN = os.getenv("FRONTEND_URL") or "https://aiintervew.netlify.app"
 BACKEND_ORIGIN = os.getenv("BACKEND_URL", "https://intervew-backend.onrender.com")
 
 
@@ -452,7 +452,31 @@ def _dispatch_smtp(target_email: str, email_msg: MIMEMultipart, html_body: str =
     clean_target = target_email.strip()
 
     def _worker():
-        # 1. Primary: Direct Gmail SMTP on Port 465 (Direct SSL - fastest & most reliable)
+        # 1. Primary: Cloud HTTPS Webhook / Google Relay (Port 443 - works on Render without firewall blocks)
+        relay_url = os.getenv("GMAIL_RELAY_URL") or os.getenv("GMAIL_WEBHOOK_URL") or ""
+        if relay_url.strip():
+            try:
+                import urllib.request
+                import json
+                payload = {
+                    "to": clean_target,
+                    "subject": str(email_msg["Subject"]),
+                    "html": html_body or email_msg.as_string(),
+                    "from_name": SENDER_DISPLAY,
+                }
+                req = urllib.request.Request(
+                    relay_url.strip(),
+                    data=json.dumps(payload).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=12) as resp:
+                    print(f"[HTTPS RELAY SUCCESS] Delivered email via Google Relay to {clean_target} ({resp.status})")
+                    return
+            except Exception as e_relay:
+                print(f"[HTTPS RELAY NOTICE] Google Relay failed: {e_relay}")
+
+        # 2. Direct Gmail SMTP on Port 465 (Direct SSL - fastest & most reliable on local/VPS)
         try:
             ctx = ssl.create_default_context()
             with smtplib.SMTP_SSL(SMTP_SERVER, 465, context=ctx, timeout=5) as server:
@@ -463,7 +487,7 @@ def _dispatch_smtp(target_email: str, email_msg: MIMEMultipart, html_body: str =
         except Exception as exc_ssl:
             print(f"[SMTP 465 NOTICE] Port 465 failed to {clean_target} ({exc_ssl}), trying Port 587 (TLS)...")
 
-        # 2. Secondary: Direct Gmail SMTP on Port 587 (STARTTLS)
+        # 3. Direct Gmail SMTP on Port 587 (STARTTLS)
         try:
             ctx = ssl.create_default_context()
             with smtplib.SMTP(SMTP_SERVER, 587, timeout=5) as server:
