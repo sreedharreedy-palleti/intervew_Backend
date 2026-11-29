@@ -1,4 +1,4 @@
-import apiClient from '@/api/apiClient';
+import apiClient from './apiClient';
 
 export const interviewApi = {
   startOrResumeInterview: async (payload) => {
