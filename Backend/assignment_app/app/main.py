@@ -44,7 +44,6 @@ SECURE_FLAGS = [
     "--no-first-run",
     "--no-default-browser-check",
     "--disable-features=Translate,OptimizationHints,MediaRouter",
-    "--use-fake-ui-for-media-stream",
     "--autoplay-policy=no-user-gesture-required",
     "--enable-features=WebRTCPeerConnectionWithLocalId",
 ]
@@ -386,6 +385,15 @@ def prompt_permissions_wizard(app_title: str = "AI Coding Assessment", exam_type
 # ============================================================================
 # TARGET URL RESOLVER & MAIN ENTRYPOINT
 # ============================================================================
+def is_port_open(host: str = "127.0.0.1", port: int = 5173, timeout: float = 0.5) -> bool:
+    import socket
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except Exception:
+        return False
+
+
 def resolve_target_url(args: List[str]) -> str:
     token = ""
     if len(args) > 1:
@@ -395,9 +403,22 @@ def resolve_target_url(args: List[str]) -> str:
             elif not arg.startswith("-") and len(arg) > 6:
                 token = arg
 
+    # 1. If local Vite frontend dev server is active
+    if is_port_open("127.0.0.1", 5173):
+        if token and token not in ("app", "portal", "direct"):
+            return f"http://localhost:5173/assignment/{token}?from_app=true"
+        return "http://localhost:5173/assignment/app?from_app=true"
+
+    # 2. If non-localhost FRONTEND_URL is explicitly configured
+    if FRONTEND_URL and "localhost" not in FRONTEND_URL:
+        if token and token not in ("app", "portal", "direct"):
+            return f"{FRONTEND_URL}/assignment/{token}?from_app=true"
+        return f"{FRONTEND_URL}/assignment/app?from_app=true"
+
+    # 3. Dedicated cloud assessment portal (fallback when local server is inactive)
     if token and token not in ("app", "portal", "direct"):
-        return f"{FRONTEND_URL}/assignment/{token}?from_app=true"
-    return f"{FRONTEND_URL}/assignment/app?from_app=true"
+        return f"{BACKEND_URL}/api/v1/assignment/app/launch/{token}"
+    return f"{BACKEND_URL}/api/v1/assignment/app/launch/direct"
 
 
 def main():

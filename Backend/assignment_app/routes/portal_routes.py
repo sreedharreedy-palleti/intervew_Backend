@@ -212,7 +212,7 @@ async def launch_assessment_window(assignment_token: str):
         </div>
 
         <script>
-            const token = "{assignment_token}";
+            let token = "{assignment_token}";
             let currentQuestion = null;
             let currentUsername = "";
             let currentCode = "";
@@ -223,7 +223,23 @@ async def launch_assessment_window(assignment_token: str):
                 const errElem = document.getElementById("authError");
 
                 try {{
-                    const res = await fetch(`/${{token}}?username=${{encodeURIComponent(currentUsername)}}&unique_code=${{encodeURIComponent(currentCode)}}&from_app=true`);
+                    // Support direct token resolution if token is generic
+                    if (!token || token === "direct" || token === "app") {{
+                        const lookupRes = await fetch("/api/v1/assignment/lookup", {{
+                            method: "POST",
+                            headers: {{ "Content-Type": "application/json" }},
+                            body: JSON.stringify({{ email: currentUsername, unique_code: currentCode }})
+                        }});
+                        const lookupData = await lookupRes.json();
+                        if (!lookupRes.ok || !lookupData.assignment_token) {{
+                            errElem.innerText = lookupData.detail || "No assignment found for this email & passcode.";
+                            errElem.style.display = "block";
+                            return;
+                        }}
+                        token = lookupData.assignment_token;
+                    }}
+
+                    const res = await fetch(`/api/v1/assignment/${{token}}?username=${{encodeURIComponent(currentUsername)}}&unique_code=${{encodeURIComponent(currentCode)}}&from_app=true`);
                     const data = await res.json();
                     
                     if (!res.ok || data.locked) {{
@@ -260,7 +276,7 @@ async def launch_assessment_window(assignment_token: str):
                     language: "python"
                 }};
 
-                const res = await fetch(`/${{token}}/run-tests`, {{
+                const res = await fetch(`/api/v1/assignment/${{token}}/run-tests`, {{
                     method: "POST",
                     headers: {{ "Content-Type": "application/json" }},
                     body: JSON.stringify(payload)
@@ -284,7 +300,7 @@ async def launch_assessment_window(assignment_token: str):
                     }}]
                 }};
 
-                const res = await fetch(`/${{token}}/submit`, {{
+                const res = await fetch(`/api/v1/assignment/${{token}}/submit`, {{
                     method: "POST",
                     headers: {{ "Content-Type": "application/json" }},
                     body: JSON.stringify(payload)
