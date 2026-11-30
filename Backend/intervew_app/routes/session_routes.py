@@ -272,17 +272,53 @@ async def reset_interview_for_unlimited_trial(
     Normal candidates are locked to 1 attempt.
     """
     from fastapi import HTTPException
-    session = await db["interviews"].find_one({"interview_token": interview_token})
-    if not session:
-        raise HTTPException(status_code=404, detail="Interview session not found.")
 
-    candidate_email = (session.get("candidate_email") or "").strip().lower()
-    if candidate_email not in DEMO_TESTING_EMAILS:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Resetting interviews is only permitted for the unlimited trial account (23091a32j4@rgmcet.edu.in). Regular candidates have a 1-attempt limit."
-        )
+    target_token = (interview_token or "").strip()
+    session = await db["interviews"].find_one({
+        "$or": [
+            {"interview_token": target_token},
+            {"assignment_token": target_token},
+        ]
+    })
 
-    await db["interviews"].delete_one({"_id": session["_id"]})
-    return {"message": "Interview session reset successfully. You can launch a fresh interview.", "status": "reset"}
+    candidate_email = "23091a32j4@rgmcet.edu.in"
+    if session:
+        candidate_email = (session.get("candidate_email") or candidate_email).strip().lower()
+        if candidate_email not in DEMO_TESTING_EMAILS:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Resetting interviews is only permitted for the unlimited trial account (23091a32j4@rgmcet.edu.in). Regular candidates have a 1-attempt limit."
+            )
+        await db["interviews"].delete_one({"_id": session["_id"]})
+
+    # Also clean up any lingering completed/terminated interview documents for this demo candidate
+    await db["interviews"].delete_many({
+        "candidate_email": "23091a32j4@rgmcet.edu.in",
+        "$or": [
+            {"interview_token": target_token},
+            {"assignment_token": target_token},
+            {"status": "completed"},
+            {"status": "terminated_violation"},
+        ]
+    })
+
+    # Reset interview state in courses collection
+    await db["courses"].update_many(
+        {"enrolled_students.email": "23091a32j4@rgmcet.edu.in"},
+        {
+            "$set": {
+                "enrolled_students.$[elem].interview_token": None,
+                "enrolled_students.$[elem].interview_status": None,
+                "enrolled_students.$[elem].interview_started_at": None,
+                "enrolled_students.$[elem].interview_completed_at": None,
+                "enrolled_students.$[elem].interview_score": None,
+            }
+        },
+        array_filters=[{"elem.email": "23091a32j4@rgmcet.edu.in"}]
+    )
+
+    return {
+        "message": "AI Interview session reset successfully. You can start a fresh interview attempt anytime.",
+        "status": "reset"
+    }
 

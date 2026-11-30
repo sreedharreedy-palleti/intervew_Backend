@@ -45,6 +45,12 @@ async def service_start_or_resume_interview(
     if payload.assignment_token:
         assign_doc = await db["assignments"].find_one({"assignment_token": payload.assignment_token})
 
+    if not is_demo_access and assign_doc:
+        assign_email = (assign_doc.get("candidate_email") or "").strip().lower()
+        if assign_email in DEMO_TESTING_EMAILS:
+            is_demo_access = True
+            req_email = assign_email
+
     if not assign_doc and payload.user_id:
         assign_doc = await db["assignments"].find_one({
             "user_id": payload.user_id,
