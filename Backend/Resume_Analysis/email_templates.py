@@ -54,7 +54,7 @@ def notify_shortlisted_candidate(
     )
 
     message = MIMEMultipart("alternative")
-    message["Subject"] = f"Shortlisted & AI Coding Assignment Access: {course}"
+    message["Subject"] = f"Application Completed & Shortlisted ({ats_score}% Score): {course}"
     message["From"] = f"{SENDER_DISPLAY} <{SMTP_ACCOUNT}>"
     message["To"] = email
 
@@ -65,17 +65,17 @@ def notify_shortlisted_candidate(
         <!-- Header -->
         <div style="border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding-bottom: 20px; margin-bottom: 24px;">
           <div style="display: inline-block; background: rgba(99, 102, 241, 0.15); color: #818cf8; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; padding: 4px 10px; border-radius: 4px; margin-bottom: 10px; border: 1px solid rgba(99, 102, 241, 0.3);">
-            Official Shortlist Notification
+            Application Completed • Shortlisted
           </div>
-          <h2 style="color: #ffffff; margin: 0 0 8px 0; font-size: 24px; font-weight: 700;">Application Shortlisted</h2>
+          <h2 style="color: #ffffff; margin: 0 0 8px 0; font-size: 24px; font-weight: 700;">Application Completed &amp; Shortlisted</h2>
           <p style="color: #9ca3af; font-size: 14px; margin: 0;">Target Course: <strong style="color: #60a5fa;">{course}</strong></p>
         </div>
 
         <!-- Greeting -->
         <p style="font-size: 15px; color: #f3f4f6; margin-top: 0;">Dear <strong>{name}</strong>,</p>
         <p style="color: #9ca3af; font-size: 14px; line-height: 1.6; margin-bottom: 20px;">
-          Congratulations! Your resume has been evaluated and your technical match score is <strong style="color: #34d399;">{ats_score}%</strong> (Benchmark: 70%+).
-          You have been officially shortlisted for the practical AI coding simulation assessment.
+          Your application for <strong style="color: #ffffff;">{course}</strong> is completed with an ATS Match Score of <strong style="color: #34d399;">{ats_score}%</strong> (Benchmark: 70%+).
+          Congratulations — you have been officially shortlisted for the practical AI coding simulation assessment.
         </p>
 
         <!-- Credentials & Routine Box -->
@@ -174,22 +174,22 @@ def notify_rejected_candidate(email: str, name: str, course: str, ats_score: int
         return
 
     message = MIMEMultipart("alternative")
-    message["Subject"] = f"Application Status: {course}"
+    message["Subject"] = f"Application Completed ({ats_score}% Score): {course}"
     message["From"] = f"{SENDER_DISPLAY} <{SMTP_ACCOUNT}>"
     message["To"] = email
 
     body = f"""
     <div style="font-family: Arial, sans-serif; background-color: #f8fafc; padding: 24px;">
       <div style="max-width: 520px; margin: auto; background: #ffffff; padding: 28px; border-radius: 8px; border: 1px solid #e2e8f0;">
-        <h2 style="color: #0f172a; margin-top: 0;">Application Status Update</h2>
+        <h2 style="color: #0f172a; margin-top: 0;">Application Completed</h2>
         <p>Dear <strong>{name}</strong>,</p>
-        <p>Thank you for submitting your application for <strong>{course}</strong>.</p>
+        <p>Your application for <strong>{course}</strong> is completed.</p>
         
         <div style="background-color: #fef2f2; border-left: 4px solid #ef4444; padding: 12px; margin: 16px 0;">
           <strong style="color: #991b1b;">ATS Resume Match Score: {ats_score}% (Minimum required: 70%)</strong>
         </div>
 
-        <p>At this stage, your technical profile does not meet the minimum prerequisites. We recommend updating your core project credentials and reapplying for upcoming cohorts.</p>
+        <p>At this stage, your technical profile does not meet the minimum 70% threshold for shortlisting. We recommend updating your core project skills and reapplying for upcoming cohorts.</p>
       </div>
     </div>
     """

@@ -276,7 +276,7 @@ async def service_enroll_user_with_ai(
         link = None
 
         return {
-            "message": "Application analyzed and shortlisted! Waiting for Admin to schedule your interview date and time." if is_shortlisted else "Application processed. ATS score was below the 70% threshold.",
+            "message": f"Your application is completed! ATS Score: {ats_score}% — Shortlisted and waiting for Admin to schedule your interview date and time." if is_shortlisted else f"Your application is completed! ATS Score: {ats_score}% (below the 70% threshold).",
             "course_id": course_id,
             "full_name": full_name,
             "ats_score": ats_score,
