@@ -2,12 +2,17 @@ import os
 import smtplib
 import ssl
 import threading
+from pathlib import Path
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from urllib.parse import quote
 from dotenv import load_dotenv
 
-load_dotenv()
+_env_path = Path(__file__).resolve().parent.parent / ".env"
+if _env_path.exists():
+    load_dotenv(dotenv_path=_env_path)
+else:
+    load_dotenv()
 
 SMTP_SERVER = os.getenv("SMTP_HOST", "smtp.gmail.com")
 SMTP_PORT = int(os.getenv("SMTP_PORT", 587))
@@ -452,9 +457,39 @@ def _dispatch_smtp(target_email: str, email_msg: MIMEMultipart, html_body: str =
     clean_target = target_email.strip()
 
     def _worker():
-        # 1. Primary: Cloud HTTPS Webhook / Google Relay (Port 443 - works on Render without firewall blocks)
-        relay_url = os.getenv("GMAIL_RELAY_URL") or os.getenv("GMAIL_WEBHOOK_URL") or ""
-        if relay_url.strip():
+        # 1. Primary: Brevo HTTPS REST API (Port 443 - fast & works on Render without SMTP port blocks)
+        brevo_key = (os.getenv("BREVO_API_KEY") or "").strip().strip('"').strip("'")
+        if brevo_key:
+            try:
+                import httpx
+                brevo_sender = (os.getenv("BREVO_SENDER_EMAIL") or SMTP_ACCOUNT or "rnani7046@gmail.com").strip().strip('"').strip("'")
+                payload = {
+                    "sender": {"name": SENDER_DISPLAY, "email": brevo_sender},
+                    "to": [{"email": clean_target, "name": target_name or clean_target}],
+                    "subject": str(email_msg["Subject"]),
+                    "htmlContent": html_body or email_msg.as_string(),
+                }
+                with httpx.Client(timeout=15.0) as client:
+                    resp = client.post(
+                        "https://api.brevo.com/v3/smtp/email",
+                        json=payload,
+                        headers={
+                            "api-key": brevo_key,
+                            "Content-Type": "application/json",
+                            "Accept": "application/json",
+                        },
+                    )
+                    if resp.status_code in (200, 201, 202):
+                        print(f"[HTTPS BREVO SUCCESS] Delivered email via Brevo to {clean_target} ({resp.status_code})")
+                        return
+                    else:
+                        print(f"[HTTPS BREVO ERROR] Brevo returned HTTP {resp.status_code}: {resp.text[:300]}")
+            except Exception as e_brevo:
+                print(f"[HTTPS BREVO ERROR] Brevo attempt failed: {e_brevo}")
+
+        # 2. Secondary: Cloud HTTPS Webhook / Google Relay (Port 443)
+        relay_url = (os.getenv("GMAIL_RELAY_URL") or os.getenv("GMAIL_WEBHOOK_URL") or "").strip().strip('"').strip("'")
+        if relay_url:
             try:
                 import httpx
                 payload = {
@@ -464,7 +499,7 @@ def _dispatch_smtp(target_email: str, email_msg: MIMEMultipart, html_body: str =
                     "from_name": SENDER_DISPLAY,
                 }
                 with httpx.Client(timeout=15.0, follow_redirects=True) as client:
-                    resp = client.post(relay_url.strip(), json=payload)
+                    resp = client.post(relay_url, json=payload)
                     if resp.status_code in (200, 201, 302):
                         print(f"[HTTPS RELAY SUCCESS] Delivered email via Google Relay to {clean_target} ({resp.status_code})")
                         return
@@ -473,7 +508,7 @@ def _dispatch_smtp(target_email: str, email_msg: MIMEMultipart, html_body: str =
             except Exception as e_relay:
                 print(f"[HTTPS RELAY NOTICE] Google Relay failed: {e_relay}")
 
-        # 2. Direct Gmail SMTP on Port 465 (Direct SSL - fastest & most reliable on local/VPS)
+        # 3. Direct Gmail SMTP on Port 465 (Direct SSL - works on local/VPS)
         try:
             ctx = ssl.create_default_context()
             with smtplib.SMTP_SSL(SMTP_SERVER, 465, context=ctx, timeout=5) as server:
@@ -484,7 +519,7 @@ def _dispatch_smtp(target_email: str, email_msg: MIMEMultipart, html_body: str =
         except Exception as exc_ssl:
             print(f"[SMTP 465 NOTICE] Port 465 failed to {clean_target} ({exc_ssl}), trying Port 587 (TLS)...")
 
-        # 3. Direct Gmail SMTP on Port 587 (STARTTLS)
+        # 4. Direct Gmail SMTP on Port 587 (STARTTLS)
         try:
             ctx = ssl.create_default_context()
             with smtplib.SMTP(SMTP_SERVER, 587, timeout=5) as server:
@@ -494,38 +529,9 @@ def _dispatch_smtp(target_email: str, email_msg: MIMEMultipart, html_body: str =
             print(f"[SMTP DISPATCH SUCCESS] Delivered email via Gmail TLS 587 to {clean_target}")
             return
         except Exception as exc_tls:
-            print(f"[SMTP 587 NOTICE] Port 587 failed to {clean_target} ({exc_tls}). Trying HTTPS cloud fallback...")
+            print(f"[SMTP 587 NOTICE] Port 587 failed to {clean_target} ({exc_tls}). Trying Resend fallback...")
 
-        # 3. Cloud Fallback: Brevo HTTPS (Port 443 - works on Render for all candidate emails)
-        brevo_key = os.getenv("BREVO_API_KEY", "").strip()
-        if brevo_key:
-            try:
-                import urllib.request
-                import json
-                brevo_sender = os.getenv("BREVO_SENDER_EMAIL", SMTP_ACCOUNT).strip()
-                payload = {
-                    "sender": {"name": SENDER_DISPLAY, "email": brevo_sender},
-                    "to": [{"email": clean_target, "name": target_name or clean_target}],
-                    "subject": str(email_msg["Subject"]),
-                    "htmlContent": html_body or email_msg.as_string(),
-                }
-                req = urllib.request.Request(
-                    "https://api.brevo.com/v3/smtp/email",
-                    data=json.dumps(payload).encode("utf-8"),
-                    headers={
-                        "api-key": brevo_key,
-                        "Content-Type": "application/json",
-                        "Accept": "application/json",
-                    },
-                    method="POST",
-                )
-                with urllib.request.urlopen(req, timeout=10) as resp:
-                    print(f"[HTTPS BREVO SUCCESS] Delivered email via Brevo to {clean_target} ({resp.status})")
-                    return
-            except Exception as e_brevo:
-                print(f"[HTTPS BREVO ERROR] Brevo attempt failed: {e_brevo}")
-
-        # 4. Cloud Fallback: Resend HTTPS (Port 443)
+        # 5. Cloud Fallback: Resend HTTPS (Port 443)
         resend_key = os.getenv("RESEND_API_KEY", "").strip()
         if resend_key:
             try:

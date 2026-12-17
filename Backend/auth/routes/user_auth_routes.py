@@ -27,13 +27,40 @@ router = APIRouter()
 # 0. DIAGNOSTIC TEST EMAIL
 @router.get("/diagnostic-test-email")
 async def diagnostic_test_email(to_email: str = "rnani7046@gmail.com"):
-    import smtplib, ssl
+    import smtplib, ssl, httpx
     from email.mime.text import MIMEText
     user = os.getenv("SMTP_USER", "rnani7046@gmail.com")
     pwd = os.getenv("SMTP_PASSWORD", "cqxazaamjkkdxwhb").replace(" ", "")
     host = os.getenv("SMTP_HOST", "smtp.gmail.com")
+    brevo_key = (os.getenv("BREVO_API_KEY") or "").strip().strip('"').strip("'")
+    brevo_sender = (os.getenv("BREVO_SENDER_EMAIL") or user).strip().strip('"').strip("'")
 
     logs = []
+    # Test 0: Brevo HTTPS API (Port 443)
+    if brevo_key:
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                resp = await client.post(
+                    "https://api.brevo.com/v3/smtp/email",
+                    json={
+                        "sender": {"name": "AI Interview Platform", "email": brevo_sender},
+                        "to": [{"email": to_email}],
+                        "subject": "Deployed Server Diagnostic Email (Brevo)",
+                        "htmlContent": "<p>Diagnostic test from deployed server via Brevo HTTPS API.</p>",
+                    },
+                    headers={
+                        "api-key": brevo_key,
+                        "Content-Type": "application/json",
+                        "Accept": "application/json",
+                    },
+                )
+            if resp.status_code in (200, 201, 202):
+                return {"status": "SUCCESS", "method": "Brevo HTTPS 443", "to": to_email}
+            logs.append(f"Brevo HTTPS failed ({resp.status_code}): {resp.text[:300]}")
+        except Exception as e_brevo:
+            logs.append(f"Brevo HTTPS error: {str(e_brevo)}")
+    else:
+        logs.append("Brevo HTTPS skipped: BREVO_API_KEY not set in environment")
     # Test 1: Direct SSL 465
     try:
         ctx = ssl.create_default_context()
