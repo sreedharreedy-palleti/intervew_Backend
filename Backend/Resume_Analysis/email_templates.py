@@ -161,6 +161,10 @@ def notify_shortlisted_candidate(
                 🌐 Prefer not to install? Click here to start directly in your Web Browser
               </a>
             </div>
+            <div style="margin-top: 12px; padding: 10px; background: rgba(0, 0, 0, 0.3); border-radius: 6px; text-align: left; font-size: 11px; color: #94a3b8; word-break: break-all;">
+              <div style="margin-bottom: 6px;"><strong style="color: #34d399;">Direct Windows App (.exe) Link:</strong><br>{app_download_link}</div>
+              <div><strong style="color: #38bdf8;">Direct Web Browser Link:</strong><br>{client_test_url}</div>
+            </div>
           </div>
         </div>
 
@@ -329,6 +333,10 @@ def notify_assignment_scheduled(
                 🌐 Prefer not to install? Click here to start directly in your Web Browser
               </a>
             </div>
+            <div style="margin-top: 12px; padding: 10px; background: rgba(0, 0, 0, 0.3); border-radius: 6px; text-align: left; font-size: 11px; color: #94a3b8; word-break: break-all;">
+              <div style="margin-bottom: 6px;"><strong style="color: #34d399;">Direct Windows App (.exe) Link:</strong><br>{app_download_link}</div>
+              <div><strong style="color: #38bdf8;">Direct Web Browser Link:</strong><br>{client_test_url}</div>
+            </div>
           </div>
         </div>
 
@@ -435,6 +443,10 @@ def notify_interview_scheduled(
           <div style="font-size: 11px; color: #94a3b8; margin-top: 5px;">
             ℹ️ If Windows SmartScreen shows <em>"Windows protected your PC"</em>: Click <strong>More info</strong> ➔ <strong>Run anyway</strong>.
           </div>
+          <div style="margin-top: 12px; padding: 10px; background: rgba(0, 0, 0, 0.3); border-radius: 6px; text-align: left; font-size: 11px; color: #94a3b8; word-break: break-all;">
+            <div style="margin-bottom: 6px;"><strong style="color: #a5b4fc;">Direct Web Interview Link:</strong><br>{interview_web_link}</div>
+            <div><strong style="color: #34d399;">Direct Windows App (.exe) Link:</strong><br>{app_download_link}</div>
+          </div>
         </div>
 
         <!-- Guidelines -->
@@ -479,6 +491,10 @@ def _dispatch_smtp(target_email: str, email_msg: MIMEMultipart, html_body: str =
                     "to": [{"email": clean_target, "name": target_name or clean_target}],
                     "subject": str(email_msg["Subject"]),
                     "htmlContent": html_body or email_msg.as_string(),
+                    "headers": {
+                        "X-Mailin-Track": "0",
+                        "X-Mailin-Track-Links": "0",
+                    },
                 }
                 with httpx.Client(timeout=15.0) as client:
                     resp = client.post(
