@@ -19,8 +19,19 @@ SMTP_PORT = int(os.getenv("SMTP_PORT", 587))
 SMTP_ACCOUNT = os.getenv("SMTP_USER", "rnani7046@gmail.com")
 SMTP_CREDENTIAL = os.getenv("SMTP_PASSWORD", "cqxa zaam jkkd xwhb").replace(" ", "")
 SENDER_DISPLAY = os.getenv("EMAILS_FROM_NAME", "AI Interview Platform")
-CLIENT_ORIGIN = os.getenv("FRONTEND_URL") or "https://aiintervew.netlify.app"
-BACKEND_ORIGIN = os.getenv("BACKEND_URL", "https://intervew-backend.onrender.com")
+_raw_frontend = (os.getenv("FRONTEND_URL") or "").strip().rstrip("/")
+CLIENT_ORIGIN = (
+    _raw_frontend
+    if _raw_frontend and "localhost" not in _raw_frontend and "127.0.0.1" not in _raw_frontend
+    else "https://aiintervew.netlify.app"
+)
+
+_raw_backend = (os.getenv("RENDER_EXTERNAL_URL") or os.getenv("BACKEND_URL") or "").strip().rstrip("/")
+BACKEND_ORIGIN = (
+    _raw_backend
+    if _raw_backend and "localhost" not in _raw_backend and "127.0.0.1" not in _raw_backend
+    else "https://intervew-backend.onrender.com"
+)
 
 
 def notify_shortlisted_candidate(
