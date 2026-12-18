@@ -48,6 +48,9 @@ async def service_verify_exam_access(
     duration_minutes = (student.get("duration_minutes") if student else assign_doc.get("duration_minutes")) or 60
     sched_dt = (student.get("assignment_datetime") if student else assign_doc.get("assignment_datetime"))
 
+    provided_user = (username or "").strip().lower()
+    provided_code = (unique_code or "").strip().upper()
+
     clean_student_code = str(student_code).strip().upper().replace("EXAM-", "").replace("EXAM", "").replace("-", "")
     clean_provided_code = str(provided_code).strip().upper().replace("EXAM-", "").replace("EXAM", "").replace("-", "")
     is_unlimited = provided_user == "23091a32j4@rgmcet.edu.in"
