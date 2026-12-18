@@ -140,30 +140,28 @@ def notify_shortlisted_candidate(
             Install our dedicated desktop client for a secure, distraction-free environment with integrated proctoring and code execution.
           </p>
 
-          <div style="margin-bottom: 14px;">
-            <a href="{app_download_link}" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #ffffff; padding: 14px 30px; text-decoration: none; border-radius: 8px; font-weight: 800; font-size: 15px; display: inline-block; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.45);">
-              📥 Download AIAssignmentSetup.exe (Windows App)
-            </a>
+          <div style="margin-bottom: 14px; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.45); border-radius: 10px; padding: 16px; text-align: left;">
+            <div style="color: #34d399; font-weight: 800; font-size: 14px; margin-bottom: 8px;">
+              📥 Click below to Download AIAssignmentSetup.exe (Windows App):
+            </div>
+            <div style="background: #0f172a; padding: 10px 12px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.12); font-family: monospace; font-size: 12px; color: #6ee7b7; word-break: break-all; line-height: 1.5;">
+              {app_download_link}
+            </div>
           </div>
 
           <!-- Installation Steps -->
           <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 14px; text-align: left; font-size: 12px; color: #cbd5e1; margin-top: 14px;">
             <strong style="color: #60a5fa; font-size: 13px;">Simple Installation & Launch Steps:</strong>
             <ol style="margin: 8px 0 0 18px; padding: 0; line-height: 1.7;">
-              <li>Click the green button above to download <strong>AIAssignmentSetup.exe</strong>.</li>
+              <li>Click the green download link above to download <strong>AIAssignmentSetup.exe</strong>.</li>
               <li><em>In Chrome:</em> If prompted <em>"This file isn't commonly downloaded"</em>, click <strong>"Download suspicious file"</strong>.</li>
               <li><em>In Windows:</em> If Windows SmartScreen shows <em>"Windows protected your PC"</em>, click <strong>More info</strong> ➔ <strong>Run anyway</strong>.</li>
               <li>Enter your Registered Username (<strong>{c_username}</strong>) and Unique Exam Code (<strong>{c_unique_code}</strong>).</li>
               <li>Click <strong>Launch Secure Assessment Window</strong> to begin your assessment!</li>
             </ol>
-            <div style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); text-align: center;">
-              <a href="{client_test_url}" style="color: #38bdf8; font-size: 12px; font-weight: 600; text-decoration: underline;">
-                🌐 Prefer not to install? Click here to start directly in your Web Browser
-              </a>
-            </div>
-            <div style="margin-top: 12px; padding: 10px; background: rgba(0, 0, 0, 0.3); border-radius: 6px; text-align: left; font-size: 11px; color: #94a3b8; word-break: break-all;">
-              <div style="margin-bottom: 6px;"><strong style="color: #34d399;">Direct Windows App (.exe) Link:</strong><br>{app_download_link}</div>
-              <div><strong style="color: #38bdf8;">Direct Web Browser Link:</strong><br>{client_test_url}</div>
+            <div style="margin-top: 12px; padding: 10px; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 6px; text-align: left; font-size: 12px; color: #94a3b8; word-break: break-all;">
+              <strong style="color: #38bdf8;">🌐 Prefer not to install? Start directly in your Web Browser:</strong><br>
+              <span style="color: #7dd3fc; font-family: monospace;">{client_test_url}</span>
             </div>
           </div>
         </div>
@@ -312,30 +310,28 @@ def notify_assignment_scheduled(
             Install our dedicated desktop client for a secure, distraction-free environment with integrated proctoring and code execution.
           </p>
 
-          <div style="margin-bottom: 14px;">
-            <a href="{app_download_link}" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #ffffff; padding: 14px 30px; text-decoration: none; border-radius: 8px; font-weight: 800; font-size: 15px; display: inline-block; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.45);">
-              📥 Download AIAssignmentSetup.exe (Windows App)
-            </a>
+          <div style="margin-bottom: 14px; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.45); border-radius: 10px; padding: 16px; text-align: left;">
+            <div style="color: #34d399; font-weight: 800; font-size: 14px; margin-bottom: 8px;">
+              📥 Click below to Download AIAssignmentSetup.exe (Windows App):
+            </div>
+            <div style="background: #0f172a; padding: 10px 12px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.12); font-family: monospace; font-size: 12px; color: #6ee7b7; word-break: break-all; line-height: 1.5;">
+              {app_download_link}
+            </div>
           </div>
 
           <!-- Installation Steps -->
           <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 14px; text-align: left; font-size: 12px; color: #cbd5e1; margin-top: 14px;">
             <strong style="color: #60a5fa; font-size: 13px;">Simple Installation & Launch Steps:</strong>
             <ol style="margin: 8px 0 0 18px; padding: 0; line-height: 1.7;">
-              <li>Click the green button above to download <strong>AIAssignmentSetup.exe</strong>.</li>
+              <li>Click the green download link above to download <strong>AIAssignmentSetup.exe</strong>.</li>
               <li><em>In Chrome:</em> If prompted <em>"This file isn't commonly downloaded"</em>, click <strong>"Download suspicious file"</strong>.</li>
               <li><em>In Windows:</em> If Windows SmartScreen shows <em>"Windows protected your PC"</em>, click <strong>More info</strong> ➔ <strong>Run anyway</strong>.</li>
               <li>Enter your Registered Username (<strong>{c_username}</strong>) and Unique Exam Code (<strong>{c_unique_code}</strong>).</li>
               <li>Click <strong>Launch Secure Assessment Window</strong> to begin your assessment!</li>
             </ol>
-            <div style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); text-align: center;">
-              <a href="{client_test_url}" style="color: #38bdf8; font-size: 12px; font-weight: 600; text-decoration: underline;">
-                🌐 Prefer not to install? Click here to start directly in your Web Browser
-              </a>
-            </div>
-            <div style="margin-top: 12px; padding: 10px; background: rgba(0, 0, 0, 0.3); border-radius: 6px; text-align: left; font-size: 11px; color: #94a3b8; word-break: break-all;">
-              <div style="margin-bottom: 6px;"><strong style="color: #34d399;">Direct Windows App (.exe) Link:</strong><br>{app_download_link}</div>
-              <div><strong style="color: #38bdf8;">Direct Web Browser Link:</strong><br>{client_test_url}</div>
+            <div style="margin-top: 12px; padding: 10px; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 6px; text-align: left; font-size: 12px; color: #94a3b8; word-break: break-all;">
+              <strong style="color: #38bdf8;">🌐 Prefer not to install? Start directly in your Web Browser:</strong><br>
+              <span style="color: #7dd3fc; font-family: monospace;">{client_test_url}</span>
             </div>
           </div>
         </div>
@@ -432,20 +428,26 @@ def notify_interview_scheduled(
           </table>
         </div>
 
-        <!-- Launch Buttons -->
-        <div style="margin: 28px 0; text-align: center;">
-          <a href="{interview_web_link}" style="display: block; background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); color: #ffffff; text-decoration: none; padding: 14px 28px; border-radius: 8px; font-weight: 700; font-size: 15px; margin-bottom: 12px; box-shadow: 0 4px 14px rgba(99, 102, 241, 0.4);">
-            Join Live AI Interview Room &rarr;
-          </a>
-          <a href="{app_download_link}" style="display: block; background: rgba(255, 255, 255, 0.06); color: #cbd5e1; text-decoration: none; padding: 11px 20px; border-radius: 8px; font-weight: 600; font-size: 13px; border: 1px solid rgba(255, 255, 255, 0.15);">
-            Download Desktop AI Interview Application (.exe)
-          </a>
-          <div style="font-size: 11px; color: #94a3b8; margin-top: 5px;">
-            ℹ️ If Windows SmartScreen shows <em>"Windows protected your PC"</em>: Click <strong>More info</strong> ➔ <strong>Run anyway</strong>.
+        <!-- Launch Links (Direct URLs - Never wrapped by Brevo tracking) -->
+        <div style="margin: 24px 0; text-align: left;">
+          <div style="background: rgba(99, 102, 241, 0.14); border: 1px solid rgba(99, 102, 241, 0.45); border-radius: 10px; padding: 14px; margin-bottom: 12px; word-break: break-all;">
+            <div style="color: #a5b4fc; font-weight: 800; font-size: 14px; margin-bottom: 6px;">
+              🚀 Join Live AI Interview Room (Web Browser):
+            </div>
+            <div style="background: #0f172a; padding: 10px; border-radius: 6px; font-family: monospace; font-size: 12px; color: #c7d2fe;">
+              {interview_web_link}
+            </div>
           </div>
-          <div style="margin-top: 12px; padding: 10px; background: rgba(0, 0, 0, 0.3); border-radius: 6px; text-align: left; font-size: 11px; color: #94a3b8; word-break: break-all;">
-            <div style="margin-bottom: 6px;"><strong style="color: #a5b4fc;">Direct Web Interview Link:</strong><br>{interview_web_link}</div>
-            <div><strong style="color: #34d399;">Direct Windows App (.exe) Link:</strong><br>{app_download_link}</div>
+          <div style="background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 10px; padding: 14px; word-break: break-all;">
+            <div style="color: #34d399; font-weight: 800; font-size: 14px; margin-bottom: 6px;">
+              📥 Download Desktop AI Interview Application (.exe):
+            </div>
+            <div style="background: #0f172a; padding: 10px; border-radius: 6px; font-family: monospace; font-size: 12px; color: #6ee7b7;">
+              {app_download_link}
+            </div>
+          </div>
+          <div style="font-size: 11px; color: #94a3b8; margin-top: 8px;">
+            ℹ️ If Windows SmartScreen shows <em>"Windows protected your PC"</em>: Click <strong>More info</strong> ➔ <strong>Run anyway</strong>.
           </div>
         </div>
 
