@@ -63,8 +63,8 @@ def parse_and_check_schedule(
 
     now_utc = datetime.now(timezone.utc)
 
-    # Allow candidate in 5 minutes early to prepare camera and microphone
-    early_buffer = timedelta(minutes=5)
+    # Allow candidate in 30 minutes early to download app, prepare camera and microphone
+    early_buffer = timedelta(minutes=30)
     formatted_display = dt.strftime("%B %d, %Y at %I:%M %p UTC")
 
     if now_utc < (dt - early_buffer):
