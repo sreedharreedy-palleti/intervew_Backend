@@ -34,9 +34,36 @@ async def diagnostic_test_email(to_email: str = "rnani7046@gmail.com"):
     host = os.getenv("SMTP_HOST", "smtp.gmail.com")
     brevo_key = (os.getenv("BREVO_API_KEY") or "").strip().strip('"').strip("'")
     brevo_sender = (os.getenv("BREVO_SENDER_EMAIL") or user).strip().strip('"').strip("'")
+    resend_key = (os.getenv("RESEND_API_KEY") or "").strip().strip('"').strip("'")
+    resend_from = (os.getenv("RESEND_FROM_EMAIL") or "AI Interview Platform <onboarding@resend.dev>").strip().strip('"').strip("'")
 
     logs = []
-    # Test 0: Brevo HTTPS API (Port 443)
+    # Test 0A: Resend HTTPS API (Port 443)
+    if resend_key:
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                resp = await client.post(
+                    "https://api.resend.com/emails",
+                    json={
+                        "from": resend_from,
+                        "to": [to_email],
+                        "subject": "Deployed Server Diagnostic Email (Resend)",
+                        "html": "<p>Diagnostic test from deployed server via Resend HTTPS API.</p>",
+                    },
+                    headers={
+                        "Authorization": f"Bearer {resend_key}",
+                        "Content-Type": "application/json",
+                    },
+                )
+            if resp.status_code in (200, 201, 202):
+                return {"status": "SUCCESS", "method": "Resend HTTPS 443", "to": to_email}
+            logs.append(f"Resend HTTPS failed ({resp.status_code}): {resp.text[:300]}")
+        except Exception as e_resend:
+            logs.append(f"Resend HTTPS error: {str(e_resend)}")
+    else:
+        logs.append("Resend HTTPS skipped: RESEND_API_KEY not set in environment")
+
+    # Test 0B: Brevo HTTPS API (Port 443)
     if brevo_key:
         try:
             async with httpx.AsyncClient(timeout=15.0) as client:

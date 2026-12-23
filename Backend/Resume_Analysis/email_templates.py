@@ -482,7 +482,36 @@ def _dispatch_smtp(target_email: str, email_msg: MIMEMultipart, html_body: str =
     clean_target = target_email.strip()
 
     def _worker():
-        # 1. Primary: Brevo HTTPS REST API (Port 443 - fast & works on Render without SMTP port blocks)
+        # 1. Primary: Resend HTTPS REST API (Port 443 - fast, no link-tracking rewrite, works on Render)
+        resend_key = (os.getenv("RESEND_API_KEY") or "").strip().strip('"').strip("'")
+        if resend_key:
+            try:
+                import httpx
+                from_sender = (os.getenv("RESEND_FROM_EMAIL") or f"{SENDER_DISPLAY} <onboarding@resend.dev>").strip().strip('"').strip("'")
+                payload = {
+                    "from": from_sender,
+                    "to": [clean_target],
+                    "subject": str(email_msg["Subject"]),
+                    "html": html_body or email_msg.as_string(),
+                }
+                with httpx.Client(timeout=15.0) as client:
+                    resp = client.post(
+                        "https://api.resend.com/emails",
+                        json=payload,
+                        headers={
+                            "Authorization": f"Bearer {resend_key}",
+                            "Content-Type": "application/json",
+                        },
+                    )
+                    if resp.status_code in (200, 201, 202):
+                        print(f"[HTTPS RESEND SUCCESS] Delivered email via Resend to {clean_target} ({resp.status_code})")
+                        return
+                    else:
+                        print(f"[HTTPS RESEND NOTICE] Resend returned HTTP {resp.status_code}: {resp.text[:300]}")
+            except Exception as e_resend:
+                print(f"[HTTPS RESEND ERROR] Resend attempt failed: {e_resend}")
+
+        # 2. Secondary: Brevo HTTPS REST API (Port 443 - works on Render without SMTP port blocks)
         brevo_key = (os.getenv("BREVO_API_KEY") or "").strip().strip('"').strip("'")
         if brevo_key:
             try:
@@ -558,35 +587,7 @@ def _dispatch_smtp(target_email: str, email_msg: MIMEMultipart, html_body: str =
             print(f"[SMTP DISPATCH SUCCESS] Delivered email via Gmail TLS 587 to {clean_target}")
             return
         except Exception as exc_tls:
-            print(f"[SMTP 587 NOTICE] Port 587 failed to {clean_target} ({exc_tls}). Trying Resend fallback...")
-
-        # 5. Cloud Fallback: Resend HTTPS (Port 443)
-        resend_key = os.getenv("RESEND_API_KEY", "").strip()
-        if resend_key:
-            try:
-                import urllib.request
-                import json
-                from_sender = os.getenv("RESEND_FROM_EMAIL", f"{SENDER_DISPLAY} <onboarding@resend.dev>").strip()
-                payload = {
-                    "from": from_sender,
-                    "to": [clean_target],
-                    "subject": str(email_msg["Subject"]),
-                    "html": html_body or email_msg.as_string(),
-                }
-                req = urllib.request.Request(
-                    "https://api.resend.com/emails",
-                    data=json.dumps(payload).encode("utf-8"),
-                    headers={
-                        "Authorization": f"Bearer {resend_key}",
-                        "Content-Type": "application/json",
-                    },
-                    method="POST",
-                )
-                with urllib.request.urlopen(req, timeout=10) as resp:
-                    print(f"[HTTPS RESEND SUCCESS] Delivered email via Resend to {clean_target} ({resp.status})")
-                    return
-            except Exception as e_resend:
-                print(f"[HTTPS RESEND ERROR] Resend attempt failed: {e_resend}")
+            print(f"[SMTP 587 NOTICE] Port 587 failed to {clean_target} ({exc_tls}).")
 
         print(f"[SMTP DISPATCH ERROR] All email delivery methods failed for recipient {clean_target}.")
         print("[SMTP CLOUD NOTE] Free-tier cloud platforms like Render block raw outbound SMTP ports 587 & 465 ([Errno 101] Network is unreachable). Deploying on Railway.app, Fly.io, or VPS allows direct Gmail SMTP to send natively without blocks.")
