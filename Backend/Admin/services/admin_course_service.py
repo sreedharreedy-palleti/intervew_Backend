@@ -372,6 +372,7 @@ async def service_schedule_candidate_assignment(
                 unique_code=unique_code,
                 username=candidate.get("email"),
                 duration_minutes=payload.duration_minutes or 60,
+                sync=True,
             )
         except Exception as e:
             print(f"[SCHEDULE EMAIL ERROR] {e}")

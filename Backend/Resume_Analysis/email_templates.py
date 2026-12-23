@@ -355,8 +355,7 @@ def notify_assignment_scheduled(
     </div>
     """
     message.attach(MIMEText(body, "html"))
-    _dispatch_smtp(email, message, html_body=body, target_name=name)
-    return True
+    return _dispatch_smtp(email, message, html_body=body, target_name=name, sync=bool(kwargs.get("sync", False)))
 
 
 def notify_interview_scheduled(
@@ -470,48 +469,18 @@ def notify_interview_scheduled(
     </div>
     """
     message.attach(MIMEText(body, "html"))
-    _dispatch_smtp(email, message, html_body=body, target_name=name)
-    return True
+    return _dispatch_smtp(email, message, html_body=body, target_name=name, sync=bool(kwargs.get("sync", False)))
 
 
-def _dispatch_smtp(target_email: str, email_msg: MIMEMultipart, html_body: str = "", target_name: str = ""):
+def _dispatch_smtp(target_email: str, email_msg: MIMEMultipart, html_body: str = "", target_name: str = "", sync: bool = False) -> bool:
     """
-    Dispatches email via official Gmail SMTP (Port 587 STARTTLS / Port 465 SSL),
-    with HTTPS fallback for cloud hosts that block raw SMTP ports.
+    Dispatches email via Brevo HTTPS (Port 443), Resend HTTPS (Port 443),
+    Google Relay, or Gmail SMTP (465/587).
     """
     clean_target = target_email.strip()
 
-    def _worker():
-        # 1. Primary: Resend HTTPS REST API (Port 443 - fast, no link-tracking rewrite, works on Render)
-        resend_key = (os.getenv("RESEND_API_KEY") or "").strip().strip('"').strip("'")
-        if resend_key:
-            try:
-                import httpx
-                from_sender = (os.getenv("RESEND_FROM_EMAIL") or f"{SENDER_DISPLAY} <onboarding@resend.dev>").strip().strip('"').strip("'")
-                payload = {
-                    "from": from_sender,
-                    "to": [clean_target],
-                    "subject": str(email_msg["Subject"]),
-                    "html": html_body or email_msg.as_string(),
-                }
-                with httpx.Client(timeout=15.0) as client:
-                    resp = client.post(
-                        "https://api.resend.com/emails",
-                        json=payload,
-                        headers={
-                            "Authorization": f"Bearer {resend_key}",
-                            "Content-Type": "application/json",
-                        },
-                    )
-                    if resp.status_code in (200, 201, 202):
-                        print(f"[HTTPS RESEND SUCCESS] Delivered email via Resend to {clean_target} ({resp.status_code})")
-                        return
-                    else:
-                        print(f"[HTTPS RESEND NOTICE] Resend returned HTTP {resp.status_code}: {resp.text[:300]}")
-            except Exception as e_resend:
-                print(f"[HTTPS RESEND ERROR] Resend attempt failed: {e_resend}")
-
-        # 2. Secondary: Brevo HTTPS REST API (Port 443 - works on Render without SMTP port blocks)
+    def _worker() -> bool:
+        # 1. Primary: Brevo HTTPS REST API (Port 443 - sends to ALL candidate emails)
         brevo_key = (os.getenv("BREVO_API_KEY") or "").strip().strip('"').strip("'")
         if brevo_key:
             try:
@@ -539,11 +508,45 @@ def _dispatch_smtp(target_email: str, email_msg: MIMEMultipart, html_body: str =
                     )
                     if resp.status_code in (200, 201, 202):
                         print(f"[HTTPS BREVO SUCCESS] Delivered email via Brevo to {clean_target} ({resp.status_code})")
-                        return
+                        return True
                     else:
                         print(f"[HTTPS BREVO ERROR] Brevo returned HTTP {resp.status_code}: {resp.text[:300]}")
             except Exception as e_brevo:
                 print(f"[HTTPS BREVO ERROR] Brevo attempt failed: {e_brevo}")
+
+        # 2. Secondary: Resend HTTPS REST API (Port 443 - requires verified domain or onboarding@resend.dev)
+        resend_key = (os.getenv("RESEND_API_KEY") or "").strip().strip('"').strip("'")
+        if resend_key:
+            try:
+                import httpx
+                raw_from = (os.getenv("RESEND_FROM_EMAIL") or "").strip().strip('"').strip("'")
+                from_sender = (
+                    raw_from
+                    if raw_from and "@gmail.com" not in raw_from.lower() and "@yahoo.com" not in raw_from.lower()
+                    else f"{SENDER_DISPLAY} <onboarding@resend.dev>"
+                )
+                payload = {
+                    "from": from_sender,
+                    "to": [clean_target],
+                    "subject": str(email_msg["Subject"]),
+                    "html": html_body or email_msg.as_string(),
+                }
+                with httpx.Client(timeout=15.0) as client:
+                    resp = client.post(
+                        "https://api.resend.com/emails",
+                        json=payload,
+                        headers={
+                            "Authorization": f"Bearer {resend_key}",
+                            "Content-Type": "application/json",
+                        },
+                    )
+                    if resp.status_code in (200, 201, 202):
+                        print(f"[HTTPS RESEND SUCCESS] Delivered email via Resend to {clean_target} ({resp.status_code})")
+                        return True
+                    else:
+                        print(f"[HTTPS RESEND NOTICE] Resend returned HTTP {resp.status_code}: {resp.text[:300]}")
+            except Exception as e_resend:
+                print(f"[HTTPS RESEND ERROR] Resend attempt failed: {e_resend}")
 
         # 2. Secondary: Cloud HTTPS Webhook / Google Relay (Port 443)
         relay_url = (os.getenv("GMAIL_RELAY_URL") or os.getenv("GMAIL_WEBHOOK_URL") or "").strip().strip('"').strip("'")
@@ -591,6 +594,10 @@ def _dispatch_smtp(target_email: str, email_msg: MIMEMultipart, html_body: str =
 
         print(f"[SMTP DISPATCH ERROR] All email delivery methods failed for recipient {clean_target}.")
         print("[SMTP CLOUD NOTE] Free-tier cloud platforms like Render block raw outbound SMTP ports 587 & 465 ([Errno 101] Network is unreachable). Deploying on Railway.app, Fly.io, or VPS allows direct Gmail SMTP to send natively without blocks.")
+        return False
+
+    if sync:
+        return bool(_worker())
 
     t = threading.Thread(target=_worker, daemon=False)
     t.start()
