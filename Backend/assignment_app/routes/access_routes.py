@@ -54,6 +54,7 @@ async def lookup_assignment_by_credentials(
     Looks up candidate assignment token using their email and unique exam code.
     Flexibly matches codes with or without 'EXAM-' prefix (e.g. 769766 and EXAM-769766).
     """
+    import re
     import uuid
     from fastapi import HTTPException
 
@@ -65,20 +66,23 @@ async def lookup_assignment_by_credentials(
 
     is_unlimited = email == "23091a32j4@rgmcet.edu.in"
     clean_code = _normalize_exam_code(code)
+    email_regex = f"^\\s*{re.escape(email)}\\s*$"
 
     # 1. Search enrolled students across courses
     courses = await db["courses"].find({
-        "enrolled_students.email": {"$regex": f"^{email}$", "$options": "i"}
-    }).to_list(20)
+        "enrolled_students.email": {"$regex": email_regex, "$options": "i"}
+    }).to_list(30)
 
     matched_course = None
     matched_student = None
+    email_found_in_db = False
 
     for c in courses:
         for s in c.get("enrolled_students", []):
-            if s.get("email", "").strip().lower() == email:
+            if (s.get("email") or "").strip().lower() == email:
+                email_found_in_db = True
                 student_code = s.get("unique_code", "")
-                if is_unlimited or _codes_match(code, student_code) or clean_code in _normalize_exam_code(student_code):
+                if is_unlimited or _codes_match(code, student_code) or (clean_code and clean_code == _normalize_exam_code(student_code)):
                     matched_course = c
                     matched_student = s
                     break
@@ -88,12 +92,13 @@ async def lookup_assignment_by_credentials(
     # 2. Search assignments collection directly
     if not matched_student:
         assign_docs = await db["assignments"].find({
-            "candidate_email": {"$regex": f"^{email}$", "$options": "i"}
-        }).to_list(20)
+            "candidate_email": {"$regex": email_regex, "$options": "i"}
+        }).to_list(30)
 
         for assign_doc in assign_docs:
+            email_found_in_db = True
             doc_code = assign_doc.get("unique_code", "")
-            if is_unlimited or _codes_match(code, doc_code) or clean_code in _normalize_exam_code(doc_code):
+            if is_unlimited or _codes_match(code, doc_code) or (clean_code and clean_code == _normalize_exam_code(doc_code)):
                 return {
                     "assignment_token": assign_doc["assignment_token"],
                     "candidate_name": assign_doc.get("candidate_name", "Candidate"),
@@ -103,6 +108,11 @@ async def lookup_assignment_by_credentials(
                 }
 
     if not matched_student:
+        if email_found_in_db:
+            raise HTTPException(
+                status_code=403,
+                detail="Invalid Unique Exam Code for this email. Please check the passcode in your latest invitation email."
+            )
         raise HTTPException(
             status_code=404,
             detail=f"No matching assessment found for email '{email}'. Please check your registered email or invitation details."

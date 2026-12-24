@@ -57,22 +57,24 @@ def parse_and_check_schedule(
         # Fallback for unparseable text
         return (True, "active", "Scheduled interview window active.", raw_val, raw_val)
 
-    # Normalize to UTC
+    # Treat naive schedule strings from Admin picker as IST (UTC+05:30), then convert to UTC
+    ist_tz = timezone(timedelta(hours=5, minutes=30))
     if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
+        dt = dt.replace(tzinfo=ist_tz)
 
+    dt_utc = dt.astimezone(timezone.utc)
     now_utc = datetime.now(timezone.utc)
 
     # Allow candidate in 30 minutes early to download app, prepare camera and microphone
     early_buffer = timedelta(minutes=30)
-    formatted_display = dt.strftime("%B %d, %Y at %I:%M %p UTC")
+    formatted_display = dt.astimezone(ist_tz).strftime("%B %d, %Y at %I:%M %p IST")
 
-    if now_utc < (dt - early_buffer):
+    if now_utc < (dt_utc - early_buffer):
         return (
             False,
             "scheduled_future",
-            f"Scheduled Technical Interview: Your interview is scheduled for {formatted_display}. The examination room will unlock at your scheduled time.",
-            dt.isoformat(),
+            f"Scheduled Technical Interview: Your interview is scheduled for {formatted_display}. The examination room will unlock 30 minutes before your scheduled time.",
+            dt_utc.isoformat(),
             formatted_display,
         )
 
@@ -80,7 +82,7 @@ def parse_and_check_schedule(
         True,
         "active",
         "Scheduled interview window active.",
-        dt.isoformat(),
+        dt_utc.isoformat(),
         formatted_display,
     )
 

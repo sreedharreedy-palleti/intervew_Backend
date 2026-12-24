@@ -206,8 +206,11 @@ async def service_update_enrollment_status(
         assign_sync["candidate_email"] = candidate_email
     if payload.assignment_datetime:
         assign_sync["scheduled_at"] = payload.assignment_datetime
+        assign_sync["assignment_datetime"] = payload.assignment_datetime
     if payload.duration_minutes:
         assign_sync["duration_minutes"] = int(payload.duration_minutes)
+    if payload.unique_code is not None:
+        assign_sync["unique_code"] = payload.unique_code.strip().upper()
     if assign_sync:
         await db["assignments"].update_many(
             {"course_id": course_id, "$or": [{"user_id": actual_user_id}, {"candidate_email": candidate.get("email")}]},
@@ -390,6 +393,7 @@ async def service_schedule_candidate_assignment(
             {"$set": {
                 "duration_minutes": payload.duration_minutes,
                 "assignment_datetime": payload.assignment_datetime,
+                "unique_code": unique_code,
             }}
         )
     except Exception as e:
