@@ -485,6 +485,7 @@ async def service_schedule_course_assignment_broadcast(
                         unique_code=unique_code,
                         username=student.get("email"),
                         duration_minutes=payload.duration_minutes or 60,
+                        sync=True,
                     )
                     if ok:
                         dispatched_count += 1

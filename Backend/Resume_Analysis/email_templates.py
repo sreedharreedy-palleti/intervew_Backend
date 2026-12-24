@@ -491,10 +491,6 @@ def _dispatch_smtp(target_email: str, email_msg: MIMEMultipart, html_body: str =
                     "to": [{"email": clean_target, "name": target_name or clean_target}],
                     "subject": str(email_msg["Subject"]),
                     "htmlContent": html_body or email_msg.as_string(),
-                    "headers": {
-                        "X-Mailin-Track": "0",
-                        "X-Mailin-Track-Links": "0",
-                    },
                 }
                 with httpx.Client(timeout=15.0) as client:
                     resp = client.post(
