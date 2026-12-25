@@ -160,13 +160,11 @@ def notify_shortlisted_candidate(
 
           <!-- Installation Steps -->
           <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 14px; text-align: left; font-size: 12px; color: #cbd5e1; margin-top: 14px;">
-            <strong style="color: #60a5fa; font-size: 13px;">Simple Installation & Launch Steps:</strong>
+            <strong style="color: #60a5fa; font-size: 13px;">Simple Launch Steps:</strong>
             <ol style="margin: 8px 0 0 18px; padding: 0; line-height: 1.7;">
-              <li>Click the green download link above to download <strong>AIAssignmentSetup.exe</strong>.</li>
-              <li><em>In Chrome:</em> If prompted <em>"This file isn't commonly downloaded"</em>, click <strong>"Download suspicious file"</strong>.</li>
-              <li><em>In Windows:</em> If Windows SmartScreen shows <em>"Windows protected your PC"</em>, click <strong>More info</strong> ➔ <strong>Run anyway</strong>.</li>
-              <li>Enter your Registered Username (<strong>{c_username}</strong>) and Unique Exam Code (<strong>{c_unique_code}</strong>).</li>
-              <li>Click <strong>Launch Secure Assessment Window</strong> to begin your assessment!</li>
+              <li>Open the assessment link below in Google Chrome or launch the Windows Desktop Client.</li>
+              <li>Enter your Registered Email (<strong>{c_username}</strong>) and Unique Exam Code (<strong>{c_unique_code}</strong>).</li>
+              <li>Complete the camera and microphone check to begin your assessment.</li>
             </ol>
             <div style="margin-top: 12px; padding: 10px; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 6px; text-align: left; font-size: 12px; color: #94a3b8; word-break: break-all;">
               <strong style="color: #38bdf8;">🌐 Prefer not to install? Start directly in your Web Browser:</strong><br>
@@ -330,13 +328,11 @@ def notify_assignment_scheduled(
 
           <!-- Installation Steps -->
           <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 14px; text-align: left; font-size: 12px; color: #cbd5e1; margin-top: 14px;">
-            <strong style="color: #60a5fa; font-size: 13px;">Simple Installation & Launch Steps:</strong>
+            <strong style="color: #60a5fa; font-size: 13px;">Simple Launch Steps:</strong>
             <ol style="margin: 8px 0 0 18px; padding: 0; line-height: 1.7;">
-              <li>Click the green download link above to download <strong>AIAssignmentSetup.exe</strong>.</li>
-              <li><em>In Chrome:</em> If prompted <em>"This file isn't commonly downloaded"</em>, click <strong>"Download suspicious file"</strong>.</li>
-              <li><em>In Windows:</em> If Windows SmartScreen shows <em>"Windows protected your PC"</em>, click <strong>More info</strong> ➔ <strong>Run anyway</strong>.</li>
-              <li>Enter your Registered Username (<strong>{c_username}</strong>) and Unique Exam Code (<strong>{c_unique_code}</strong>).</li>
-              <li>Click <strong>Launch Secure Assessment Window</strong> to begin your assessment!</li>
+              <li>Open the assessment link below in Google Chrome or launch the Windows Desktop Client.</li>
+              <li>Enter your Registered Email (<strong>{c_username}</strong>) and Unique Exam Code (<strong>{c_unique_code}</strong>).</li>
+              <li>Complete the camera and microphone check to begin your assessment.</li>
             </ol>
             <div style="margin-top: 12px; padding: 10px; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 6px; text-align: left; font-size: 12px; color: #94a3b8; word-break: break-all;">
               <strong style="color: #38bdf8;">🌐 Prefer not to install? Start directly in your Web Browser:</strong><br>
@@ -495,11 +491,16 @@ def _dispatch_smtp(target_email: str, email_msg: MIMEMultipart, html_body: str =
             try:
                 import httpx
                 brevo_sender = (os.getenv("BREVO_SENDER_EMAIL") or SMTP_ACCOUNT or "rnani7046@gmail.com").strip().strip('"').strip("'")
+                import re
+                plain_text = re.sub(r"<[^>]+>", " ", html_body or "")
+                plain_text = re.sub(r"\s+", " ", plain_text).strip()
                 payload = {
                     "sender": {"name": SENDER_DISPLAY, "email": brevo_sender},
+                    "replyTo": {"name": SENDER_DISPLAY, "email": brevo_sender},
                     "to": [{"email": clean_target, "name": target_name or clean_target}],
                     "subject": str(email_msg["Subject"]),
                     "htmlContent": html_body or email_msg.as_string(),
+                    "textContent": plain_text or str(email_msg["Subject"]),
                 }
                 with httpx.Client(timeout=15.0) as client:
                     resp = client.post(
