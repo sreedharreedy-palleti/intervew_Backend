@@ -12,8 +12,14 @@ EMAILS_FROM_NAME = os.getenv("EMAILS_FROM_NAME", "AI Interview Platform")
 
 
 def send_otp_email(recipient_email: str, otp_code: str, user_name: str = "Candidate"):
-    if not SMTP_USER or not SMTP_PASSWORD:
-        print("[WARNING] SMTP credentials missing. OTP email not sent.")
+    has_provider = bool(
+        (os.getenv("BREVO_API_KEY") or "").strip()
+        or (os.getenv("RESEND_API_KEY") or "").strip()
+        or (os.getenv("GMAIL_RELAY_URL") or "").strip()
+        or (SMTP_USER and SMTP_PASSWORD)
+    )
+    if not has_provider:
+        print("[WARNING] No email provider credentials configured. OTP email not sent.")
         return
 
     msg = MIMEMultipart("alternative")
