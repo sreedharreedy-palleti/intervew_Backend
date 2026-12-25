@@ -6,8 +6,8 @@ from Resume_Analysis.email_templates import _dispatch_smtp
 
 load_dotenv()
 
-SMTP_USER = os.getenv("SMTP_USER", "rnani7046@gmail.com")
-SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "cqxazaamjkkdxwhb").replace(" ", "")
+SMTP_USER = (os.getenv("SMTP_USER") or "").strip()
+SMTP_PASSWORD = (os.getenv("SMTP_PASSWORD") or "").replace(" ", "").strip()
 EMAILS_FROM_NAME = os.getenv("EMAILS_FROM_NAME", "AI Interview Platform")
 
 

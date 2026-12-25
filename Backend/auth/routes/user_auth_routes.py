@@ -29,8 +29,8 @@ router = APIRouter()
 async def diagnostic_test_email(to_email: str = "rnani7046@gmail.com"):
     import smtplib, ssl, httpx
     from email.mime.text import MIMEText
-    user = os.getenv("SMTP_USER", "rnani7046@gmail.com")
-    pwd = os.getenv("SMTP_PASSWORD", "cqxazaamjkkdxwhb").replace(" ", "")
+    user = (os.getenv("SMTP_USER") or "").strip()
+    pwd = (os.getenv("SMTP_PASSWORD") or "").replace(" ", "").strip()
     host = os.getenv("SMTP_HOST", "smtp.gmail.com")
     brevo_key = (os.getenv("BREVO_API_KEY") or "").strip().strip('"').strip("'")
     brevo_sender = (os.getenv("BREVO_SENDER_EMAIL") or user).strip().strip('"').strip("'")

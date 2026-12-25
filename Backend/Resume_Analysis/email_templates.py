@@ -16,8 +16,8 @@ else:
 
 SMTP_SERVER = os.getenv("SMTP_HOST", "smtp.gmail.com")
 SMTP_PORT = int(os.getenv("SMTP_PORT", 587))
-SMTP_ACCOUNT = os.getenv("SMTP_USER", "rnani7046@gmail.com")
-SMTP_CREDENTIAL = os.getenv("SMTP_PASSWORD", "cqxa zaam jkkd xwhb").replace(" ", "")
+SMTP_ACCOUNT = (os.getenv("SMTP_USER") or "").strip()
+SMTP_CREDENTIAL = (os.getenv("SMTP_PASSWORD") or "").replace(" ", "").strip()
 SENDER_DISPLAY = os.getenv("EMAILS_FROM_NAME", "AI Interview Platform")
 _raw_frontend = (os.getenv("FRONTEND_URL") or "").strip().rstrip("/")
 CLIENT_ORIGIN = (
