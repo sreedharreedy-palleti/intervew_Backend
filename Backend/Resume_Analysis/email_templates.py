@@ -19,6 +19,15 @@ SMTP_PORT = int(os.getenv("SMTP_PORT", 587))
 SMTP_ACCOUNT = (os.getenv("SMTP_USER") or "").strip()
 SMTP_CREDENTIAL = (os.getenv("SMTP_PASSWORD") or "").replace(" ", "").strip()
 SENDER_DISPLAY = os.getenv("EMAILS_FROM_NAME", "AI Interview Platform")
+
+
+def _has_email_provider() -> bool:
+    return bool(
+        (os.getenv("BREVO_API_KEY") or "").strip()
+        or (os.getenv("RESEND_API_KEY") or "").strip()
+        or (os.getenv("GMAIL_RELAY_URL") or "").strip()
+        or (SMTP_ACCOUNT and SMTP_CREDENTIAL)
+    )
 _raw_frontend = (os.getenv("FRONTEND_URL") or "").strip().rstrip("/")
 CLIENT_ORIGIN = (
     _raw_frontend
@@ -50,8 +59,8 @@ def notify_shortlisted_candidate(
     Sends congratulations, scheduled routine date/time, candidate username,
     unique exam number, and exam security instructions.
     """
-    if not SMTP_ACCOUNT or not SMTP_CREDENTIAL:
-        print("[SMTP NOTICE] Credentials missing in environment. Email bypassed.")
+    if not _has_email_provider():
+        print("[EMAIL NOTICE] No email provider credentials configured in environment. Email bypassed.")
         return
 
     c_username = username or email
@@ -183,7 +192,7 @@ def notify_shortlisted_candidate(
 
 def notify_rejected_candidate(email: str, name: str, course: str, ats_score: int):
     """Sends notification if ATS score is below 70%."""
-    if not SMTP_ACCOUNT or not SMTP_CREDENTIAL:
+    if not _has_email_provider():
         return
 
     message = MIMEMultipart("alternative")
@@ -226,8 +235,8 @@ def notify_assignment_scheduled(
     Sends scheduled assignment date, time routine, candidate username,
     unique exam number, and policy rules.
     """
-    if not SMTP_ACCOUNT or not SMTP_CREDENTIAL:
-        print("[SMTP NOTICE] Credentials missing in environment. Email bypassed.")
+    if not _has_email_provider():
+        print("[EMAIL NOTICE] No email provider credentials configured in environment. Email bypassed.")
         return False
 
     c_username = username or email
@@ -371,8 +380,8 @@ def notify_interview_scheduled(
     Sends scheduled live AI technical interview routine date, time, duration,
     proctoring guidelines, and direct access links.
     """
-    if not SMTP_ACCOUNT or not SMTP_CREDENTIAL:
-        print("[SMTP NOTICE] Credentials missing in environment. Email bypassed.")
+    if not _has_email_provider():
+        print("[EMAIL NOTICE] No email provider credentials configured in environment. Email bypassed.")
         return False
 
     c_username = email
