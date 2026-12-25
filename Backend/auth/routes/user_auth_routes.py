@@ -82,7 +82,23 @@ async def diagnostic_test_email(to_email: str = "rnani7046@gmail.com"):
                     },
                 )
             if resp.status_code in (200, 201, 202):
-                return {"status": "SUCCESS", "method": "Brevo HTTPS 443", "to": to_email}
+                events_data = None
+                try:
+                    ev_resp = await client.get(
+                        f"https://api.brevo.com/v3/smtp/statistics/events?email={to_email}&limit=5",
+                        headers={"api-key": brevo_key, "Accept": "application/json"},
+                    )
+                    if ev_resp.status_code == 200:
+                        events_data = ev_resp.json().get("events", [])
+                except Exception:
+                    pass
+                return {
+                    "status": "SUCCESS",
+                    "method": "Brevo HTTPS 443",
+                    "to": to_email,
+                    "brevo_response": resp.json(),
+                    "recent_events": events_data,
+                }
             logs.append(f"Brevo HTTPS failed ({resp.status_code}): {resp.text[:300]}")
         except Exception as e_brevo:
             logs.append(f"Brevo HTTPS error: {str(e_brevo)}")
