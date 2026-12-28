@@ -520,3 +520,114 @@ async def service_schedule_course_assignment_broadcast(
         "email_dispatched": dispatched_count > 0,
         "emails_sent_count": dispatched_count,
     }
+
+
+async def service_get_candidate_email_draft(
+    course_id: str,
+    user_id: str,
+    db: AsyncIOMotorDatabase,
+) -> dict:
+    """
+    Builds pre-filled Gmail compose URL and email content from backend database
+    (including Unique Exam Passcode, scheduled date/time, and links).
+    """
+    from urllib.parse import quote
+
+    if not ObjectId.is_valid(course_id):
+        raise HTTPException(status_code=400, detail="Invalid course ID format")
+
+    course_doc = await db["courses"].find_one({
+        "_id": ObjectId(course_id),
+        "$or": [
+            {"enrolled_students.user_id": user_id},
+            {"enrolled_students.email": user_id},
+        ],
+    })
+    if not course_doc:
+        raise HTTPException(status_code=404, detail="Enrollment record not found for this candidate")
+
+    candidate = next(
+        (s for s in course_doc.get("enrolled_students", []) if s.get("user_id") == user_id or s.get("email") == user_id),
+        None,
+    )
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+
+    token = candidate.get("assignment_token") or str(uuid.uuid4())
+    unique_code = candidate.get("unique_code") or f"EXAM-{random.randint(100000, 999999)}"
+    actual_user_id = candidate.get("user_id") or user_id
+    email = (candidate.get("email") or "").strip()
+    name = candidate.get("name") or "Candidate"
+    course_title = course_doc.get("title") or "AI Technical Track"
+    duration_minutes = candidate.get("duration_minutes") or 60
+    sched_dt = candidate.get("assignment_datetime")
+
+    # Ensure token and unique_code are persisted if missing
+    if not candidate.get("assignment_token") or not candidate.get("unique_code"):
+        await db["courses"].update_one(
+            {"_id": ObjectId(course_id)},
+            {"$set": {
+                "enrolled_students.$[elem].assignment_token": token,
+                "enrolled_students.$[elem].unique_code": unique_code,
+            }},
+            array_filters=[{"$or": [{"elem.user_id": actual_user_id}, {"elem.email": email}]}]
+        )
+
+    formatted_sched = "Active & Open Now"
+    if sched_dt:
+        try:
+            dt_obj = datetime.fromisoformat(str(sched_dt).replace("Z", "+00:00"))
+            formatted_sched = dt_obj.strftime("%Y-%m-%d %I:%M %p")
+        except Exception:
+            formatted_sched = str(sched_dt).replace("T", " ")
+
+    raw_frontend = (os.getenv("FRONTEND_URL") or "").strip().rstrip("/")
+    client_origin = (
+        raw_frontend
+        if raw_frontend and "localhost" not in raw_frontend and "127.0.0.1" not in raw_frontend
+        else "https://aiintervew.netlify.app"
+    )
+    raw_backend = (os.getenv("RENDER_EXTERNAL_URL") or os.getenv("BACKEND_URL") or "").strip().rstrip("/")
+    backend_origin = (
+        raw_backend
+        if raw_backend and "localhost" not in raw_backend and "127.0.0.1" not in raw_backend
+        else "https://intervew-backend.onrender.com"
+    )
+
+    exam_link = f"{client_origin}/assignment/{token}"
+    app_download_link = (
+        f"{backend_origin}/api/v1/assignment/download/app"
+        f"?email={quote(email)}&token={quote(token)}&name={quote(name)}&course={quote(course_title)}&format=exe"
+    )
+
+    subject = f"Scheduled AI Coding Assignment & Access Code: {course_title}"
+    body = (
+        f"Dear {name},\n\n"
+        f"Congratulations! You have been shortlisted for the {course_title} AI coding simulation assessment.\n\n"
+        f"Exam Schedule & Access Credentials:\n"
+        f"• Scheduled Date & Time: {formatted_sched}\n"
+        f"• Duration: {duration_minutes} Minutes\n"
+        f"• Registered Email / Username: {email}\n"
+        f"• Unique Exam Passcode: {unique_code}\n\n"
+        f"Direct Online Assessment Link:\n{exam_link}\n\n"
+        f"Dedicated Windows Desktop Application (.exe):\n{app_download_link}\n\n"
+        f"Proctoring Guidelines:\n"
+        f"1. Complete the simulation exclusively in Google Chrome or the Desktop App.\n"
+        f"2. Ensure webcam, microphone, and full-screen mode are active.\n"
+        f"3. Tab switching and external code assistance are strictly prohibited.\n\n"
+        f"Best regards,\nAI Interview Platform Team"
+    )
+
+    gmail_compose_url = (
+        f"https://mail.google.com/mail/?view=cm&fs=1"
+        f"&to={quote(email)}&su={quote(subject)}&body={quote(body)}"
+    )
+
+    return {
+        "to": email,
+        "subject": subject,
+        "body": body,
+        "unique_code": unique_code,
+        "assignment_token": token,
+        "gmail_compose_url": gmail_compose_url,
+    }

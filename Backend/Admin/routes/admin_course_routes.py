@@ -24,6 +24,7 @@ from Admin.services.admin_course_service import (
     service_delete_course,
     service_schedule_candidate_assignment,
     service_schedule_course_assignment_broadcast,
+    service_get_candidate_email_draft,
 )
 
 router = APIRouter()
@@ -136,3 +137,14 @@ async def broadcast_course_assignment(
     current_admin: dict = Depends(require_admin),
 ):
     return await service_schedule_course_assignment_broadcast(course_id, payload, db)
+
+
+# 12. GET PRE-FILLED GMAIL COMPOSE DRAFT (WITH UNIQUE CODE) FROM BACKEND
+@router.get("/{course_id}/enrolled-users/{user_id}/email-draft")
+async def get_candidate_email_draft(
+    course_id: str,
+    user_id: str,
+    db: AsyncIOMotorDatabase = Depends(get_database),
+    current_admin: dict = Depends(require_admin),
+):
+    return await service_get_candidate_email_draft(course_id, user_id, db)
