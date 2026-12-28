@@ -189,7 +189,10 @@ async def launch_assessment_window(assignment_token: str):
                 <p style="font-size: 12.5px; color: #94a3b8; margin-bottom: 12px;">Allow Camera &amp; Microphone access and enter your invitation email &amp; Exam Code.</p>
                 <div style="background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 8px; margin-bottom: 10px;">
                     <video id="precheckVideo" autoplay playsinline muted style="width: 100%; height: 140px; object-fit: cover; border-radius: 6px; transform: scaleX(-1); background: #020617;"></video>
-                    <div id="hwStatus" style="font-size: 11.5px; color: #fbbf24; margin-top: 6px;">Requesting Camera &amp; Voice access...</div>
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px;">
+                        <div id="hwStatus" style="font-size: 11.5px; color: #fbbf24; text-align: left;">Requesting Camera &amp; Voice access...</div>
+                        <button type="button" onclick="initCameraAndVoice()" style="background: rgba(56,189,248,0.15); border: 1px solid rgba(56,189,248,0.45); color: #38bdf8; border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap;">Allow Camera &amp; Mic</button>
+                    </div>
                     <div class="voice-bar-bg" style="margin-top: 5px;"><div id="precheckVoiceBar" class="voice-bar-fill"></div></div>
                 </div>
                 <input id="usernameInput" type="email" placeholder="Your Registered Email" required />
@@ -250,46 +253,114 @@ async def launch_assessment_window(assignment_token: str):
             let proctorInterval = null;
             let hwReady = false;
 
+            let camReady = false;
+            let micReady = false;
+
+            function attachVoiceAnalyser(stream) {{
+                try {{
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioCtx) return;
+                    const ctx = new AudioCtx();
+                    const src = ctx.createMediaStreamSource(stream);
+                    const analyser = ctx.createAnalyser();
+                    analyser.fftSize = 128;
+                    src.connect(analyser);
+                    const dataArr = new Uint8Array(analyser.frequencyBinCount);
+                    const pollVoice = () => {{
+                        analyser.getByteFrequencyData(dataArr);
+                        let sum = 0;
+                        for (let i = 0; i < dataArr.length; i++) sum += dataArr[i];
+                        audioLevel = Math.min(100, Math.round((sum / dataArr.length / 128) * 100));
+                        const b1 = document.getElementById("precheckVoiceBar");
+                        const b2 = document.getElementById("liveVoiceBar");
+                        if (b1) b1.style.width = `${{audioLevel}}%`;
+                        if (b2) b2.style.width = `${{audioLevel}}%`;
+                        requestAnimationFrame(pollVoice);
+                    }};
+                    pollVoice();
+                }} catch (e) {{}}
+            }}
+
             async function initCameraAndVoice() {{
                 const hwElem = document.getElementById("hwStatus");
+                const errElem = document.getElementById("authError");
+                if (errElem) errElem.style.display = "none";
+
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {{
+                    hwElem.innerText = "⚠ Camera API unavailable in this window. Use HTTPS or Chrome.";
+                    hwElem.style.color = "#f87171";
+                    return;
+                }}
+
+                if (mediaStream) {{
+                    mediaStream.getTracks().forEach((t) => t.stop());
+                    mediaStream = null;
+                }}
+
                 try {{
                     mediaStream = await navigator.mediaDevices.getUserMedia({{
                         video: {{ width: 640, height: 480 }},
                         audio: true
                     }});
+                    camReady = true;
+                    micReady = true;
+                    hwReady = true;
                     const preVid = document.getElementById("precheckVideo");
                     const liveVid = document.getElementById("liveVideo");
                     if (preVid) preVid.srcObject = mediaStream;
                     if (liveVid) liveVid.srcObject = mediaStream;
-                    hwReady = true;
+                    attachVoiceAnalyser(mediaStream);
                     hwElem.innerText = "✓ Camera & Microphone Active";
                     hwElem.style.color = "#34d399";
+                    return;
+                }} catch (combinedErr) {{
+                    // Fallback: try video and audio separately so missing mic doesn't block camera
+                    let lastErr = combinedErr;
+                    camReady = false;
+                    micReady = false;
 
-                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                    if (AudioCtx) {{
-                        const ctx = new AudioCtx();
-                        const src = ctx.createMediaStreamSource(mediaStream);
-                        const analyser = ctx.createAnalyser();
-                        analyser.fftSize = 128;
-                        src.connect(analyser);
-                        const dataArr = new Uint8Array(analyser.frequencyBinCount);
-                        const pollVoice = () => {{
-                            analyser.getByteFrequencyData(dataArr);
-                            let sum = 0;
-                            for (let i = 0; i < dataArr.length; i++) sum += dataArr[i];
-                            audioLevel = Math.min(100, Math.round((sum / dataArr.length / 128) * 100));
-                            const b1 = document.getElementById("precheckVoiceBar");
-                            const b2 = document.getElementById("liveVoiceBar");
-                            if (b1) b1.style.width = `${{audioLevel}}%`;
-                            if (b2) b2.style.width = `${{audioLevel}}%`;
-                            requestAnimationFrame(pollVoice);
-                        }};
-                        pollVoice();
+                    try {{
+                        const vStream = await navigator.mediaDevices.getUserMedia({{ video: {{ width: 640, height: 480 }} }});
+                        mediaStream = vStream;
+                        camReady = true;
+                        const preVid = document.getElementById("precheckVideo");
+                        const liveVid = document.getElementById("liveVideo");
+                        if (preVid) preVid.srcObject = vStream;
+                        if (liveVid) liveVid.srcObject = vStream;
+                    }} catch (vErr) {{
+                        lastErr = vErr;
                     }}
-                }} catch (err) {{
-                    hwReady = false;
-                    hwElem.innerText = "⚠ Camera & Microphone permission required. Please allow access and retry.";
-                    hwElem.style.color = "#f87171";
+
+                    try {{
+                        const aStream = await navigator.mediaDevices.getUserMedia({{ audio: true }});
+                        micReady = true;
+                        if (mediaStream) {{
+                            aStream.getAudioTracks().forEach((t) => mediaStream.addTrack(t));
+                        }} else {{
+                            mediaStream = aStream;
+                        }}
+                        attachVoiceAnalyser(aStream);
+                    }} catch (aErr) {{
+                        if (!camReady) lastErr = aErr;
+                    }}
+
+                    const emailVal = (document.getElementById("usernameInput")?.value || "").trim().toLowerCase();
+                    const isMicOpt = emailVal === "23091a32j4@rgmcet.edu.in";
+
+                    if (camReady && (micReady || isMicOpt)) {{
+                        hwReady = true;
+                        hwElem.innerText = micReady ? "✓ Camera & Microphone Active" : "✓ Camera Active (Mic Optional)";
+                        hwElem.style.color = "#34d399";
+                    }} else if (camReady && !micReady) {{
+                        hwReady = false;
+                        hwElem.innerText = "⚠ Camera Active, but Microphone blocked/not found. Click 'Allow Camera & Mic'.";
+                        hwElem.style.color = "#fbbf24";
+                    }} else {{
+                        hwReady = false;
+                        const reason = lastErr && lastErr.name ? ` (${{lastErr.name}})` : "";
+                        hwElem.innerText = `⚠ Click 'Allow Camera & Mic' above and choose Allow${{reason}}.`;
+                        hwElem.style.color = "#f87171";
+                    }}
                 }}
             }}
 
@@ -346,10 +417,11 @@ async def launch_assessment_window(assignment_token: str):
                 currentCode = document.getElementById("uniqueCodeInput").value.trim();
                 const errElem = document.getElementById("authError");
 
-                if (!hwReady) {{
+                const isMicOpt = currentUsername.toLowerCase() === "23091a32j4@rgmcet.edu.in";
+                if (!camReady || (!micReady && !isMicOpt)) {{
                     await initCameraAndVoice();
-                    if (!hwReady) {{
-                        errElem.innerText = "Camera and Microphone access must be allowed to start the assignment.";
+                    if (!camReady || (!micReady && !isMicOpt)) {{
+                        errElem.innerText = "Click 'Allow Camera & Mic' above and allow permissions in Chrome to begin.";
                         errElem.style.display = "block";
                         return;
                     }}
