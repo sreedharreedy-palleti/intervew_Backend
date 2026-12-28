@@ -179,7 +179,7 @@ async def service_enroll_user_with_ai(
         is_shortlisted = ats_score >= 70
         status_label = "shortlisted" if is_shortlisted else "rejected"
         assignment_token = str(uuid.uuid4()) if is_shortlisted else None
-        unique_code = f"EXAM-{random.randint(100000, 999999)}" if is_shortlisted else None
+        unique_code = f"{random.randint(100000, 999999)}" if is_shortlisted else None
 
         # Interview schedule is pending until assigned by Admin
         now_utc = datetime.now(timezone.utc)

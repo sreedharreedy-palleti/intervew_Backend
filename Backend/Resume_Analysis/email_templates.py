@@ -55,7 +55,7 @@ def notify_shortlisted_candidate(
         return
 
     c_username = username or email
-    c_unique_code = unique_code or "EXAM-REQUIRED"
+    c_unique_code = str(unique_code or "").strip().upper().replace("EXAM-", "").replace("EXAM", "").replace("-", "").strip() or "REQUIRED"
     c_routine = assignment_datetime or "Active & Open for 48 Hours"
     assignment_web_link = f"{CLIENT_ORIGIN}/assignment/{test_token}"
     client_test_url = assignment_web_link
@@ -229,7 +229,7 @@ def notify_assignment_scheduled(
         return False
 
     c_username = username or email
-    c_unique_code = unique_code or "EXAM-REQUIRED"
+    c_unique_code = str(unique_code or "").strip().upper().replace("EXAM-", "").replace("EXAM", "").replace("-", "").strip() or "REQUIRED"
     assignment_link = f"{CLIENT_ORIGIN}/assignment/{test_token}"
     client_test_url = assignment_link
     app_download_link = (

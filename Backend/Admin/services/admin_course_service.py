@@ -160,7 +160,7 @@ async def service_update_enrollment_status(
             if not candidate.get("assignment_token"):
                 update_fields["enrolled_students.$[elem].assignment_token"] = str(uuid.uuid4())
             if not candidate.get("unique_code"):
-                update_fields["enrolled_students.$[elem].unique_code"] = f"EXAM-{random.randint(100000, 999999)}"
+                update_fields["enrolled_students.$[elem].unique_code"] = f"{random.randint(100000, 999999)}"
 
     if payload.ats_score is not None:
         update_fields["enrolled_students.$[elem].ats_score"] = payload.ats_score
@@ -271,7 +271,7 @@ async def service_admin_manual_enroll(
         raise HTTPException(status_code=400, detail="Candidate is already enrolled in this course")
 
     is_shortlisted = payload.application_status == "shortlisted"
-    unique_code = f"EXAM-{random.randint(100000, 999999)}" if is_shortlisted else None
+    unique_code = f"{random.randint(100000, 999999)}" if is_shortlisted else None
     record = {
         "user_id": user_id,
         "name": payload.name,
@@ -347,7 +347,7 @@ async def service_schedule_candidate_assignment(
         raise HTTPException(status_code=404, detail="Candidate not found")
 
     token = candidate.get("assignment_token") or str(uuid.uuid4())
-    unique_code = candidate.get("unique_code") or f"EXAM-{random.randint(100000, 999999)}"
+    unique_code = candidate.get("unique_code") or f"{random.randint(100000, 999999)}"
     now = datetime.now(timezone.utc)
     actual_user_id = candidate.get("user_id") or user_id
 
@@ -463,7 +463,7 @@ async def service_schedule_course_assignment_broadcast(
         if student.get("user_id") in target_ids:
             scheduled_count += 1
             token = student.get("assignment_token") or str(uuid.uuid4())
-            unique_code = student.get("unique_code") or f"EXAM-{random.randint(100000, 999999)}"
+            unique_code = student.get("unique_code") or f"{random.randint(100000, 999999)}"
             student["assignment_token"] = token
             student["unique_code"] = unique_code
             student["assignment_datetime"] = payload.assignment_datetime
@@ -554,7 +554,8 @@ async def service_get_candidate_email_draft(
         raise HTTPException(status_code=404, detail="Candidate not found")
 
     token = candidate.get("assignment_token") or str(uuid.uuid4())
-    unique_code = candidate.get("unique_code") or f"EXAM-{random.randint(100000, 999999)}"
+    raw_code = candidate.get("unique_code") or f"{random.randint(100000, 999999)}"
+    unique_code = str(raw_code).strip().upper().replace("EXAM-", "").replace("EXAM", "").replace("-", "").strip()
     actual_user_id = candidate.get("user_id") or user_id
     email = (candidate.get("email") or "").strip()
     name = candidate.get("name") or "Candidate"
