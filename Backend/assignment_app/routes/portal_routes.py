@@ -169,28 +169,43 @@ async def launch_assessment_window(assignment_token: str):
             .btn-run {{ background: #0284c7; color: white; }}
             .btn-submit {{ background: #16a34a; color: white; }}
             .console {{ height: 180px; background: #090d16; border-top: 1px solid #334155; padding: 12px; font-family: monospace; font-size: 13px; overflow-y: auto; }}
-            .auth-modal {{ position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: flex; align-items: center; justify-content: center; z-index: 100; }}
-            .auth-box {{ background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 28px; width: 380px; text-align: center; }}
-            .auth-box input {{ width: 100%; padding: 10px; margin: 10px 0; background: #0f172a; border: 1px solid #334155; color: white; border-radius: 6px; }}
+            .auth-modal {{ position: fixed; inset: 0; background: rgba(0,0,0,0.88); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 16px; }}
+            .auth-box {{ background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 24px; width: 420px; max-width: 100%; text-align: center; }}
+            .auth-box input {{ width: 100%; padding: 10px; margin: 8px 0; background: #0f172a; border: 1px solid #334155; color: white; border-radius: 6px; }}
             .badge {{ display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 12px; background: #0369a1; color: #e0f2fe; margin-bottom: 12px; }}
+            .proctor-pip {{ position: fixed; bottom: 16px; left: 16px; width: 190px; background: #0f172a; border: 1px solid #334155; border-radius: 10px; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.6); z-index: 60; display: none; }}
+            .proctor-pip video {{ width: 100%; height: 120px; object-fit: cover; transform: scaleX(-1); display: block; background: #020617; }}
+            .proctor-meta {{ padding: 6px 8px; font-size: 11px; color: #cbd5e1; display: flex; flex-direction: column; gap: 4px; }}
+            .voice-bar-bg {{ width: 100%; height: 5px; background: #1e293b; border-radius: 99px; overflow: hidden; }}
+            .voice-bar-fill {{ height: 100%; width: 0%; background: #10b981; transition: width 0.1s linear; }}
+            .proctor-alert {{ position: fixed; top: 68px; left: 50%; transform: translateX(-50%); background: rgba(220, 38, 38, 0.95); color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 13px; font-weight: 700; z-index: 90; display: none; box-shadow: 0 8px 24px rgba(220, 38, 38, 0.45); border: 1px solid #fca5a5; }}
         </style>
     </head>
     <body>
+        <div id="proctorAlert" class="proctor-alert"></div>
         <div id="authModal" class="auth-modal">
             <div class="auth-box">
-                <h3 style="color:#38bdf8; margin-bottom: 8px;">Candidate Verification</h3>
-                <p style="font-size: 13px; color: #94a3b8; margin-bottom: 16px;">Enter your invitation email & Exam Code to start.</p>
+                <h3 style="color:#38bdf8; margin-bottom: 6px;">Candidate &amp; Hardware Verification</h3>
+                <p style="font-size: 12.5px; color: #94a3b8; margin-bottom: 12px;">Allow Camera &amp; Microphone access and enter your invitation email &amp; Exam Code.</p>
+                <div style="background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 8px; margin-bottom: 10px;">
+                    <video id="precheckVideo" autoplay playsinline muted style="width: 100%; height: 140px; object-fit: cover; border-radius: 6px; transform: scaleX(-1); background: #020617;"></video>
+                    <div id="hwStatus" style="font-size: 11.5px; color: #fbbf24; margin-top: 6px;">Requesting Camera &amp; Voice access...</div>
+                    <div class="voice-bar-bg" style="margin-top: 5px;"><div id="precheckVoiceBar" class="voice-bar-fill"></div></div>
+                </div>
                 <input id="usernameInput" type="email" placeholder="Your Registered Email" required />
-                <input id="uniqueCodeInput" type="text" placeholder="Unique Exam Code" required />
-                <button class="btn btn-run" style="width: 100%; margin-top: 8px;" onclick="unlockAssessment()">Begin Assignment</button>
-                <p id="authError" style="color: #f87171; font-size: 13px; margin-top: 10px; display: none;"></p>
+                <input id="uniqueCodeInput" type="text" placeholder="Unique Exam Code (e.g. 482910)" required />
+                <button class="btn btn-run" style="width: 100%; margin-top: 8px;" onclick="unlockAssessment()">Verify Camera, Voice &amp; Begin</button>
+                <p id="authError" style="color: #f87171; font-size: 12.5px; margin-top: 10px; display: none;"></p>
             </div>
         </div>
 
         <div class="container">
             <header>
                 <div class="title" id="courseTitle">AI Coding Assessment</div>
-                <div id="candidateDisplay" style="color: #94a3b8; font-size: 14px;"></div>
+                <div style="display: flex; align-items: center; gap: 14px;">
+                    <span id="proctorBadge" style="font-size: 11.5px; padding: 4px 10px; border-radius: 99px; background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.4); color: #34d399; font-weight: 700;">AI Proctoring Active</span>
+                    <div id="candidateDisplay" style="color: #94a3b8; font-size: 14px;"></div>
+                </div>
             </header>
             <div class="workspace">
                 <div class="panel-left">
@@ -211,16 +226,134 @@ async def launch_assessment_window(assignment_token: str):
             </div>
         </div>
 
+        <!-- Live Webcam & Voice Proctoring PIP -->
+        <div id="proctorPip" class="proctor-pip">
+            <video id="liveVideo" autoplay playsinline muted></video>
+            <canvas id="proctorCanvas" style="display: none;"></canvas>
+            <div class="proctor-meta">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="color: #34d399; font-weight: 700;">● CAM + MIC</span>
+                    <span id="strikeCounter" style="color: #94a3b8;">Alerts: 0</span>
+                </div>
+                <div class="voice-bar-bg"><div id="liveVoiceBar" class="voice-bar-fill"></div></div>
+            </div>
+        </div>
+
         <script>
             let token = "{assignment_token}";
             let currentQuestion = null;
             let currentUsername = "";
             let currentCode = "";
+            let mediaStream = null;
+            let audioLevel = 0;
+            let proctorWarnings = 0;
+            let proctorInterval = null;
+            let hwReady = false;
+
+            async function initCameraAndVoice() {{
+                const hwElem = document.getElementById("hwStatus");
+                try {{
+                    mediaStream = await navigator.mediaDevices.getUserMedia({{
+                        video: {{ width: 640, height: 480 }},
+                        audio: true
+                    }});
+                    const preVid = document.getElementById("precheckVideo");
+                    const liveVid = document.getElementById("liveVideo");
+                    if (preVid) preVid.srcObject = mediaStream;
+                    if (liveVid) liveVid.srcObject = mediaStream;
+                    hwReady = true;
+                    hwElem.innerText = "✓ Camera & Microphone Active";
+                    hwElem.style.color = "#34d399";
+
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {{
+                        const ctx = new AudioCtx();
+                        const src = ctx.createMediaStreamSource(mediaStream);
+                        const analyser = ctx.createAnalyser();
+                        analyser.fftSize = 128;
+                        src.connect(analyser);
+                        const dataArr = new Uint8Array(analyser.frequencyBinCount);
+                        const pollVoice = () => {{
+                            analyser.getByteFrequencyData(dataArr);
+                            let sum = 0;
+                            for (let i = 0; i < dataArr.length; i++) sum += dataArr[i];
+                            audioLevel = Math.min(100, Math.round((sum / dataArr.length / 128) * 100));
+                            const b1 = document.getElementById("precheckVoiceBar");
+                            const b2 = document.getElementById("liveVoiceBar");
+                            if (b1) b1.style.width = `${{audioLevel}}%`;
+                            if (b2) b2.style.width = `${{audioLevel}}%`;
+                            requestAnimationFrame(pollVoice);
+                        }};
+                        pollVoice();
+                    }}
+                }} catch (err) {{
+                    hwReady = false;
+                    hwElem.innerText = "⚠ Camera & Microphone permission required. Please allow access and retry.";
+                    hwElem.style.color = "#f87171";
+                }}
+            }}
+
+            function showProctorAlert(msg) {{
+                const el = document.getElementById("proctorAlert");
+                if (!el) return;
+                el.innerText = msg;
+                el.style.display = "block";
+                setTimeout(() => {{ el.style.display = "none"; }}, 5000);
+            }}
+
+            function startProctorLoop() {{
+                if (proctorInterval) clearInterval(proctorInterval);
+                document.getElementById("proctorPip").style.display = "block";
+                proctorInterval = setInterval(async () => {{
+                    const vid = document.getElementById("liveVideo");
+                    const cvs = document.getElementById("proctorCanvas");
+                    if (!vid || !cvs || vid.videoWidth === 0) return;
+                    cvs.width = 480;
+                    cvs.height = 360;
+                    const ctx = cvs.getContext("2d");
+                    ctx.drawImage(vid, 0, 0, cvs.width, cvs.height);
+                    const imgB64 = cvs.toDataURL("image/jpeg", 0.65);
+
+                    try {{
+                        const res = await fetch(`/api/v1/assignment/${{token}}/proctor/analyze-frame`, {{
+                            method: "POST",
+                            headers: {{ "Content-Type": "application/json" }},
+                            body: JSON.stringify({{
+                                image_base64: imgB64,
+                                screen_visible: !document.hidden,
+                                fullscreen_active: Boolean(document.fullscreenElement),
+                                audio_noise_level: audioLevel,
+                                voice_detected: audioLevel > 25,
+                                warning_count: proctorWarnings
+                            }})
+                        }});
+                        if (res.ok) {{
+                            const data = await res.json();
+                            if (data.violation_detected) {{
+                                proctorWarnings += 1;
+                                document.getElementById("strikeCounter").innerText = `Alerts: ${{proctorWarnings}}`;
+                                showProctorAlert(`⚠ PROCTOR ALERT: ${{data.message}}`);
+                            }}
+                        }}
+                    }} catch (e) {{}}
+                }}, 4000);
+            }}
+
+            window.addEventListener("DOMContentLoaded", initCameraAndVoice);
 
             async function unlockAssessment() {{
                 currentUsername = document.getElementById("usernameInput").value.trim();
                 currentCode = document.getElementById("uniqueCodeInput").value.trim();
                 const errElem = document.getElementById("authError");
+
+                if (!hwReady) {{
+                    await initCameraAndVoice();
+                    if (!hwReady) {{
+                        errElem.innerText = "Camera and Microphone access must be allowed to start the assignment.";
+                        errElem.style.display = "block";
+                        return;
+                    }}
+                }}
 
                 try {{
                     // Support direct token resolution if token is generic
@@ -248,9 +381,32 @@ async def launch_assessment_window(assignment_token: str):
                         return;
                     }}
 
+                    // Save hardware precheck snapshot
+                    try {{
+                        const vid = document.getElementById("precheckVideo");
+                        const cvs = document.getElementById("proctorCanvas");
+                        let snap = "";
+                        if (vid && cvs && vid.videoWidth > 0) {{
+                            cvs.width = 480; cvs.height = 360;
+                            cvs.getContext("2d").drawImage(vid, 0, 0, 480, 360);
+                            snap = cvs.toDataURL("image/jpeg", 0.75);
+                        }}
+                        await fetch(`/api/v1/assignment/${{token}}/proctor/verify-precheck`, {{
+                            method: "POST",
+                            headers: {{ "Content-Type": "application/json" }},
+                            body: JSON.stringify({{
+                                camera_verified: true,
+                                mic_verified: true,
+                                audio_level: audioLevel,
+                                snapshot_base64: snap
+                            }})
+                        }});
+                    }} catch (preErr) {{}}
+
                     document.getElementById("authModal").style.display = "none";
                     document.getElementById("courseTitle").innerText = data.course_title;
                     document.getElementById("candidateDisplay").innerText = `${{data.candidate_name}} (${{data.candidate_email}})`;
+                    startProctorLoop();
                     
                     if (data.questions && data.questions.length > 0) {{
                         currentQuestion = data.questions[0];
