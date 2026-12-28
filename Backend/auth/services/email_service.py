@@ -6,25 +6,19 @@ from Resume_Analysis.email_templates import _dispatch_smtp
 
 load_dotenv()
 
-SMTP_USER = (os.getenv("SMTP_USER") or "").strip()
-SMTP_PASSWORD = (os.getenv("SMTP_PASSWORD") or "").replace(" ", "").strip()
+BREVO_SENDER_EMAIL = (os.getenv("BREVO_SENDER_EMAIL") or os.getenv("SMTP_USER") or "rnani7046@gmail.com").strip().strip('"').strip("'")
 EMAILS_FROM_NAME = os.getenv("EMAILS_FROM_NAME", "AI Interview Platform")
 
 
 def send_otp_email(recipient_email: str, otp_code: str, user_name: str = "Candidate"):
-    has_provider = bool(
-        (os.getenv("BREVO_API_KEY") or "").strip()
-        or (os.getenv("RESEND_API_KEY") or "").strip()
-        or (os.getenv("GMAIL_RELAY_URL") or "").strip()
-        or (SMTP_USER and SMTP_PASSWORD)
-    )
-    if not has_provider:
-        print("[WARNING] No email provider credentials configured. OTP email not sent.")
-        return
+    brevo_key = (os.getenv("BREVO_API_KEY") or "").strip().strip('"').strip("'")
+    if not brevo_key:
+        print("[WARNING] BREVO_API_KEY missing. OTP email not sent.")
+        return False
 
     msg = MIMEMultipart("alternative")
     msg["Subject"] = f"Your Verification OTP: {otp_code}"
-    msg["From"] = f"{EMAILS_FROM_NAME} <{SMTP_USER}>"
+    msg["From"] = f"{EMAILS_FROM_NAME} <{BREVO_SENDER_EMAIL}>"
     msg["To"] = recipient_email
 
     text_content = f"Hello {user_name},\n\nYour OTP is: {otp_code}\nExpires in 10 minutes."
