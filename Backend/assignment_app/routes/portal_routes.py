@@ -144,8 +144,9 @@ async def download_assignment_app(
 async def launch_assessment_window(assignment_token: str):
     """
     Renders the AI coding assignment directly in the browser window.
-    No Microsoft Word or raw text config files are opened.
+    CSS is loaded strictly from the Frontend (/portal.css).
     """
+    frontend_url = (os.getenv("FRONTEND_URL") or "http://localhost:5173").strip().rstrip("/")
     html_content = f"""
     <!DOCTYPE html>
     <html lang="en">
@@ -153,68 +154,42 @@ async def launch_assessment_window(assignment_token: str):
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>AI Assessment Portal</title>
-        <style>
-            * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-            body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #f8fafc; height: 100vh; overflow: hidden; }}
-            .container {{ display: flex; height: 100vh; flex-direction: column; }}
-            header {{ padding: 14px 24px; background: #1e293b; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; }}
-            .title {{ font-size: 18px; font-weight: 600; color: #38bdf8; }}
-            .workspace {{ display: flex; flex: 1; height: calc(100vh - 60px); }}
-            .panel-left {{ width: 45%; border-right: 1px solid #334155; padding: 20px; overflow-y: auto; background: #0f172a; }}
-            .panel-right {{ width: 55%; display: flex; flex-direction: column; background: #1e293b; }}
-            .editor-area {{ flex: 1; display: flex; flex-direction: column; padding: 12px; }}
-            textarea {{ width: 100%; height: 100%; background: #090d16; color: #e2e8f0; font-family: monospace; font-size: 14px; padding: 14px; border: 1px solid #334155; border-radius: 6px; resize: none; }}
-            .actions {{ padding: 12px 16px; background: #1e293b; border-top: 1px solid #334155; display: flex; justify-content: flex-end; gap: 10px; }}
-            .btn {{ padding: 8px 18px; border-radius: 6px; border: none; font-weight: 600; cursor: pointer; }}
-            .btn-run {{ background: #0284c7; color: white; }}
-            .btn-submit {{ background: #16a34a; color: white; }}
-            .console {{ height: 180px; background: #090d16; border-top: 1px solid #334155; padding: 12px; font-family: monospace; font-size: 13px; overflow-y: auto; }}
-            .auth-modal {{ position: fixed; inset: 0; background: rgba(0,0,0,0.88); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 16px; }}
-            .auth-box {{ background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 24px; width: 420px; max-width: 100%; text-align: center; }}
-            .auth-box input {{ width: 100%; padding: 10px; margin: 8px 0; background: #0f172a; border: 1px solid #334155; color: white; border-radius: 6px; }}
-            .badge {{ display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 12px; background: #0369a1; color: #e0f2fe; margin-bottom: 12px; }}
-            .proctor-pip {{ position: fixed; bottom: 16px; left: 16px; width: 190px; background: #0f172a; border: 1px solid #334155; border-radius: 10px; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.6); z-index: 60; display: none; }}
-            .proctor-pip video {{ width: 100%; height: 120px; object-fit: cover; transform: scaleX(-1); display: block; background: #020617; }}
-            .proctor-meta {{ padding: 6px 8px; font-size: 11px; color: #cbd5e1; display: flex; flex-direction: column; gap: 4px; }}
-            .voice-bar-bg {{ width: 100%; height: 5px; background: #1e293b; border-radius: 99px; overflow: hidden; }}
-            .voice-bar-fill {{ height: 100%; width: 0%; background: #10b981; transition: width 0.1s linear; }}
-            .proctor-alert {{ position: fixed; top: 68px; left: 50%; transform: translateX(-50%); background: rgba(220, 38, 38, 0.95); color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 13px; font-weight: 700; z-index: 90; display: none; box-shadow: 0 8px 24px rgba(220, 38, 38, 0.45); border: 1px solid #fca5a5; }}
-        </style>
+        <link rel="stylesheet" href="{frontend_url}/portal.css" />
     </head>
     <body>
         <div id="proctorAlert" class="proctor-alert"></div>
         <div id="authModal" class="auth-modal">
             <div class="auth-box">
-                <h3 style="color:#38bdf8; margin-bottom: 6px;">Candidate &amp; Hardware Verification</h3>
-                <p style="font-size: 12.5px; color: #94a3b8; margin-bottom: 12px;">Allow Camera &amp; Microphone access and enter your invitation email &amp; Exam Code.</p>
-                <div style="background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 8px; margin-bottom: 10px;">
-                    <video id="precheckVideo" autoplay playsinline muted style="width: 100%; height: 140px; object-fit: cover; border-radius: 6px; transform: scaleX(-1); background: #020617;"></video>
-                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px;">
-                        <div id="hwStatus" style="font-size: 11.5px; color: #fbbf24; text-align: left;">Requesting Camera &amp; Voice access...</div>
-                        <button type="button" onclick="initCameraAndVoice()" style="background: rgba(56,189,248,0.15); border: 1px solid rgba(56,189,248,0.45); color: #38bdf8; border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap;">Allow Camera &amp; Mic</button>
+                <h3>Candidate &amp; Hardware Verification</h3>
+                <p class="auth-subtitle">Allow Camera &amp; Microphone access and enter your invitation email &amp; Exam Code.</p>
+                <div class="precheck-card">
+                    <video id="precheckVideo" class="precheck-video" autoplay playsinline muted></video>
+                    <div class="precheck-row">
+                        <div id="hwStatus" class="hw-status">Requesting Camera &amp; Voice access...</div>
+                        <button type="button" class="btn-allow" onclick="initCameraAndVoice()">Allow Camera &amp; Mic</button>
                     </div>
-                    <div class="voice-bar-bg" style="margin-top: 5px;"><div id="precheckVoiceBar" class="voice-bar-fill"></div></div>
+                    <div class="voice-bar-bg"><div id="precheckVoiceBar" class="voice-bar-fill"></div></div>
                 </div>
                 <input id="usernameInput" type="email" placeholder="Your Registered Email" required />
                 <input id="uniqueCodeInput" type="text" placeholder="Unique Exam Code (e.g. 482910)" required />
-                <button class="btn btn-run" style="width: 100%; margin-top: 8px;" onclick="unlockAssessment()">Verify Camera, Voice &amp; Begin</button>
-                <p id="authError" style="color: #f87171; font-size: 12.5px; margin-top: 10px; display: none;"></p>
+                <button class="btn btn-run btn-full" onclick="unlockAssessment()">Verify Camera, Voice &amp; Begin</button>
+                <p id="authError" class="auth-error"></p>
             </div>
         </div>
 
         <div class="container">
             <header>
                 <div class="title" id="courseTitle">AI Coding Assessment</div>
-                <div style="display: flex; align-items: center; gap: 14px;">
-                    <span id="proctorBadge" style="font-size: 11.5px; padding: 4px 10px; border-radius: 99px; background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.4); color: #34d399; font-weight: 700;">AI Proctoring Active</span>
-                    <div id="candidateDisplay" style="color: #94a3b8; font-size: 14px;"></div>
+                <div class="header-right">
+                    <span id="proctorBadge" class="proctor-badge">AI Proctoring Active</span>
+                    <div id="candidateDisplay" class="candidate-display"></div>
                 </div>
             </header>
             <div class="workspace">
                 <div class="panel-left">
                     <span class="badge" id="diffBadge">Loading...</span>
-                    <h2 id="qTitle" style="margin-bottom: 14px; font-size: 20px;">Fetching Question...</h2>
-                    <div id="qStatement" style="font-size: 14px; line-height: 1.6; color: #cbd5e1;"></div>
+                    <h2 id="qTitle" class="q-title">Fetching Question...</h2>
+                    <div id="qStatement" class="q-statement"></div>
                 </div>
                 <div class="panel-right">
                     <div class="editor-area">
@@ -232,13 +207,13 @@ async def launch_assessment_window(assignment_token: str):
         <!-- Live Webcam & Voice Proctoring PIP -->
         <div id="proctorPip" class="proctor-pip">
             <video id="liveVideo" autoplay playsinline muted></video>
-            <canvas id="proctorCanvas" style="display: none;"></canvas>
+            <canvas id="proctorCanvas" class="hidden"></canvas>
             <div class="proctor-meta">
-                <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <span style="color: #34d399; font-weight: 700;">● CAM + MIC</span>
-                    <span id="strikeCounter" style="color: #94a3b8;">Alerts: 0/3</span>
+                <div class="proctor-meta-row">
+                    <span class="proctor-cam-label">● CAM + MIC</span>
+                    <span id="strikeCounter" class="proctor-strike">Alerts: 0/3</span>
                 </div>
-                <div id="proctorTelemetry" style="display: flex; justify-content: space-between; font-size: 10px; color: #94a3b8;">
+                <div id="proctorTelemetry" class="proctor-telemetry">
                     <span id="personStat">Person: OK</span>
                     <span id="deviceStat">Device: Clear</span>
                     <span id="voiceStat">Voice: Quiet</span>
@@ -465,7 +440,7 @@ async def launch_assessment_window(assignment_token: str):
                 }} catch (e) {{}}
                 const modal = document.getElementById("authModal");
                 if (modal) {{
-                    modal.innerHTML = `<div class="auth-box" style="border-color:#ef4444;"><h3 style="color:#f87171;margin-bottom:10px;">Assessment Terminated</h3><p style="color:#cbd5e1;font-size:13px;line-height:1.5;margin-bottom:12px;">${{reason}}</p><p style="color:#94a3b8;font-size:12px;margin-bottom:16px;">This assessment is now locked and cannot be reopened. Exiting...</p><button class="btn btn-submit" style="width:100%;background:#ef4444;" onclick="window.close()">Exit Exam</button></div>`;
+                    modal.innerHTML = `<div class="auth-box auth-box--terminated"><h3 class="status-title--error">Assessment Terminated</h3><p class="status-desc">${{reason}}</p><p class="status-note">This assessment is now locked and cannot be reopened. Exiting...</p><button class="btn btn-danger btn-full" onclick="window.close()">Exit Exam</button></div>`;
                     modal.style.display = "flex";
                 }}
                 closeExamWindow(3500);
@@ -674,7 +649,7 @@ async def launch_assessment_window(assignment_token: str):
 
                 const modal = document.getElementById("authModal");
                 if (modal) {{
-                    modal.innerHTML = `<div class="auth-box" style="border-color:#10b981;"><h3 style="color:#34d399;margin-bottom:10px;">Assessment Completed</h3><p style="color:#cbd5e1;font-size:13px;line-height:1.5;margin-bottom:10px;">Final Score: <strong>${{data.score}}%</strong></p><p style="color:#94a3b8;font-size:12px;margin-bottom:16px;">Your exam has been submitted and locked. It cannot be reopened. Exiting...</p><button class="btn btn-submit" style="width:100%;" onclick="window.close()">Exit Exam</button></div>`;
+                    modal.innerHTML = `<div class="auth-box auth-box--completed"><h3 class="status-title--success">Assessment Completed</h3><p class="status-desc">Final Score: <strong>${{data.score}}%</strong></p><p class="status-note">Your exam has been submitted and locked. It cannot be reopened. Exiting...</p><button class="btn btn-submit btn-full" onclick="window.close()">Exit Exam</button></div>`;
                     modal.style.display = "flex";
                 }}
                 closeExamWindow(3500);
