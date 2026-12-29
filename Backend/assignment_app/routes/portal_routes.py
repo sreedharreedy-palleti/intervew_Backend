@@ -260,6 +260,7 @@ async def launch_assessment_window(assignment_token: str):
 
             let camReady = false;
             let micReady = false;
+            let micNotFound = false;
 
             let audioCtx = null;
             let violationHistory = [];
@@ -319,15 +320,52 @@ async def launch_assessment_window(assignment_token: str):
                     return;
                 }}
 
+                // If camera is already active and only microphone is missing, request mic directly without tearing down video
+                if (camReady && !micReady && mediaStream) {{
+                    try {{
+                        const aStream = await navigator.mediaDevices.getUserMedia({{ audio: true }});
+                        micReady = true;
+                        micNotFound = false;
+                        hwReady = true;
+                        aStream.getAudioTracks().forEach((t) => mediaStream.addTrack(t));
+                        attachVoiceAnalyser(aStream);
+                        hwElem.innerText = "✓ Camera & Microphone Active";
+                        hwElem.style.color = "#34d399";
+                        return;
+                    }} catch (aErr) {{
+                        const emailVal = (document.getElementById("usernameInput")?.value || "").trim().toLowerCase();
+                        const isMicOpt = emailVal === "23091a32j4@rgmcet.edu.in";
+                        if (aErr && (aErr.name === "NotFoundError" || aErr.name === "DevicesNotFoundError")) {{
+                            micNotFound = true;
+                            hwReady = true;
+                            hwElem.innerText = "✓ Camera Active (No Mic Detected — Ready)";
+                            hwElem.style.color = "#34d399";
+                            return;
+                        }}
+                        if (isMicOpt) {{
+                            hwReady = true;
+                            hwElem.innerText = "✓ Camera Active (Mic Optional)";
+                            hwElem.style.color = "#34d399";
+                            return;
+                        }}
+                        hwReady = false;
+                        const reason = aErr && aErr.name ? ` (${{aErr.name}})` : "";
+                        hwElem.innerText = `⚠ Microphone blocked${{reason}}. Allow Microphone in Chrome and click 'Allow Camera & Mic'.`;
+                        hwElem.style.color = "#fbbf24";
+                        return;
+                    }}
+                }}
+
                 if (mediaStream) {{
                     mediaStream.getTracks().forEach((t) => t.stop());
                     mediaStream = null;
                 }}
+                micNotFound = false;
 
                 try {{
                     mediaStream = await navigator.mediaDevices.getUserMedia({{
                         video: {{ width: {{ ideal: 640 }}, height: {{ ideal: 480 }}, facingMode: "user" }},
-                        audio: {{ echoCancellation: true, noiseSuppression: true, autoGainControl: true }}
+                        audio: true
                     }});
                     camReady = true;
                     micReady = true;
@@ -368,19 +406,24 @@ async def launch_assessment_window(assignment_token: str):
                         }}
                         attachVoiceAnalyser(aStream);
                     }} catch (aErr) {{
+                        if (aErr && (aErr.name === "NotFoundError" || aErr.name === "DevicesNotFoundError")) {{
+                            micNotFound = true;
+                        }}
                         if (!camReady) lastErr = aErr;
                     }}
 
                     const emailVal = (document.getElementById("usernameInput")?.value || "").trim().toLowerCase();
                     const isMicOpt = emailVal === "23091a32j4@rgmcet.edu.in";
 
-                    if (camReady && (micReady || isMicOpt)) {{
+                    if (camReady && (micReady || micNotFound || isMicOpt)) {{
                         hwReady = true;
-                        hwElem.innerText = micReady ? "✓ Camera & Microphone Active" : "✓ Camera Active (Mic Optional)";
+                        hwElem.innerText = micReady
+                            ? "✓ Camera & Microphone Active"
+                            : (isMicOpt ? "✓ Camera Active (Mic Optional)" : "✓ Camera Active (No Mic Detected — Ready)");
                         hwElem.style.color = "#34d399";
                     }} else if (camReady && !micReady) {{
                         hwReady = false;
-                        hwElem.innerText = "⚠ Camera Active, but Microphone blocked/not found. Click 'Allow Camera & Mic'.";
+                        hwElem.innerText = "⚠ Camera Active, but Microphone blocked. Allow Microphone in Chrome and click 'Allow Camera & Mic'.";
                         hwElem.style.color = "#fbbf24";
                     }} else {{
                         hwReady = false;
@@ -491,9 +534,9 @@ async def launch_assessment_window(assignment_token: str):
                 const errElem = document.getElementById("authError");
 
                 const isMicOpt = currentUsername.toLowerCase() === "23091a32j4@rgmcet.edu.in";
-                if (!camReady || (!micReady && !isMicOpt)) {{
+                if (!camReady || (!micReady && !micNotFound && !isMicOpt)) {{
                     await initCameraAndVoice();
-                    if (!camReady || (!micReady && !isMicOpt)) {{
+                    if (!camReady || (!micReady && !micNotFound && !isMicOpt)) {{
                         errElem.innerText = "Click 'Allow Camera & Mic' above and allow permissions in Chrome to begin.";
                         errElem.style.display = "block";
                         return;
