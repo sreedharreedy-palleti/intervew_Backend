@@ -236,7 +236,12 @@ async def launch_assessment_window(assignment_token: str):
             <div class="proctor-meta">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                     <span style="color: #34d399; font-weight: 700;">● CAM + MIC</span>
-                    <span id="strikeCounter" style="color: #94a3b8;">Alerts: 0</span>
+                    <span id="strikeCounter" style="color: #94a3b8;">Alerts: 0/3</span>
+                </div>
+                <div id="proctorTelemetry" style="display: flex; justify-content: space-between; font-size: 10px; color: #94a3b8;">
+                    <span id="personStat">Person: OK</span>
+                    <span id="deviceStat">Device: Clear</span>
+                    <span id="voiceStat">Voice: Quiet</span>
                 </div>
                 <div class="voice-bar-bg"><div id="liveVoiceBar" class="voice-bar-fill"></div></div>
             </div>
@@ -256,25 +261,47 @@ async def launch_assessment_window(assignment_token: str):
             let camReady = false;
             let micReady = false;
 
+            let audioCtx = null;
+            let violationHistory = [];
+            let isTerminated = false;
+
             function attachVoiceAnalyser(stream) {{
                 try {{
                     const AudioCtx = window.AudioContext || window.webkitAudioContext;
                     if (!AudioCtx) return;
-                    const ctx = new AudioCtx();
-                    const src = ctx.createMediaStreamSource(stream);
-                    const analyser = ctx.createAnalyser();
-                    analyser.fftSize = 128;
+                    if (audioCtx) {{
+                        audioCtx.close().catch(() => {{}});
+                    }}
+                    audioCtx = new AudioCtx();
+                    if (audioCtx.state === "suspended") {{
+                        audioCtx.resume().catch(() => {{}});
+                    }}
+                    const src = audioCtx.createMediaStreamSource(stream);
+                    const analyser = audioCtx.createAnalyser();
+                    analyser.fftSize = 256;
+                    analyser.smoothingTimeConstant = 0.4;
                     src.connect(analyser);
                     const dataArr = new Uint8Array(analyser.frequencyBinCount);
                     const pollVoice = () => {{
+                        if (isTerminated) return;
                         analyser.getByteFrequencyData(dataArr);
                         let sum = 0;
                         for (let i = 0; i < dataArr.length; i++) sum += dataArr[i];
                         audioLevel = Math.min(100, Math.round((sum / dataArr.length / 128) * 100));
                         const b1 = document.getElementById("precheckVoiceBar");
                         const b2 = document.getElementById("liveVoiceBar");
+                        const vStat = document.getElementById("voiceStat");
                         if (b1) b1.style.width = `${{audioLevel}}%`;
                         if (b2) b2.style.width = `${{audioLevel}}%`;
+                        if (vStat) {{
+                            if (audioLevel > 28) {{
+                                vStat.innerText = "Voice: Detected";
+                                vStat.style.color = "#fbbf24";
+                            }} else {{
+                                vStat.innerText = "Voice: Quiet";
+                                vStat.style.color = "#34d399";
+                            }}
+                        }}
                         requestAnimationFrame(pollVoice);
                     }};
                     pollVoice();
@@ -299,8 +326,8 @@ async def launch_assessment_window(assignment_token: str):
 
                 try {{
                     mediaStream = await navigator.mediaDevices.getUserMedia({{
-                        video: {{ width: 640, height: 480 }},
-                        audio: true
+                        video: {{ width: {{ ideal: 640 }}, height: {{ ideal: 480 }}, facingMode: "user" }},
+                        audio: {{ echoCancellation: true, noiseSuppression: true, autoGainControl: true }}
                     }});
                     camReady = true;
                     micReady = true;
@@ -372,18 +399,43 @@ async def launch_assessment_window(assignment_token: str):
                 setTimeout(() => {{ el.style.display = "none"; }}, 5000);
             }}
 
+            async function terminateForProctorViolation(reason) {{
+                if (isTerminated) return;
+                isTerminated = true;
+                if (proctorInterval) clearInterval(proctorInterval);
+                if (mediaStream) {{
+                    mediaStream.getTracks().forEach((t) => t.stop());
+                }}
+                try {{
+                    await fetch(`/api/v1/assignment/${{token}}/proctor/terminate`, {{
+                        method: "POST",
+                        headers: {{ "Content-Type": "application/json" }},
+                        body: JSON.stringify({{ reason, violation_history: violationHistory }})
+                    }});
+                }} catch (e) {{}}
+                const modal = document.getElementById("authModal");
+                if (modal) {{
+                    modal.innerHTML = `<div class="auth-box" style="border-color:#ef4444;"><h3 style="color:#f87171;margin-bottom:10px;">Assessment Terminated</h3><p style="color:#cbd5e1;font-size:13px;line-height:1.5;">${{reason}}</p></div>`;
+                    modal.style.display = "flex";
+                }}
+            }}
+
             function startProctorLoop() {{
                 if (proctorInterval) clearInterval(proctorInterval);
                 document.getElementById("proctorPip").style.display = "block";
+                if (audioCtx && audioCtx.state === "suspended") {{
+                    audioCtx.resume().catch(() => {{}});
+                }}
                 proctorInterval = setInterval(async () => {{
+                    if (isTerminated) return;
                     const vid = document.getElementById("liveVideo");
                     const cvs = document.getElementById("proctorCanvas");
                     if (!vid || !cvs || vid.videoWidth === 0) return;
-                    cvs.width = 480;
-                    cvs.height = 360;
+                    cvs.width = 640;
+                    cvs.height = 480;
                     const ctx = cvs.getContext("2d");
                     ctx.drawImage(vid, 0, 0, cvs.width, cvs.height);
-                    const imgB64 = cvs.toDataURL("image/jpeg", 0.65);
+                    const imgB64 = cvs.toDataURL("image/jpeg", 0.72);
 
                     try {{
                         const res = await fetch(`/api/v1/assignment/${{token}}/proctor/analyze-frame`, {{
@@ -394,20 +446,41 @@ async def launch_assessment_window(assignment_token: str):
                                 screen_visible: !document.hidden,
                                 fullscreen_active: Boolean(document.fullscreenElement),
                                 audio_noise_level: audioLevel,
-                                voice_detected: audioLevel > 25,
+                                voice_detected: audioLevel > 22,
                                 warning_count: proctorWarnings
                             }})
                         }});
                         if (res.ok) {{
                             const data = await res.json();
+                            const pStat = document.getElementById("personStat");
+                            const dStat = document.getElementById("deviceStat");
+
                             if (data.violation_detected) {{
+                                const vType = data.violation_type || "proctor";
+                                const isCritical = Boolean(data.should_terminate) || vType === "mobile_phone" || vType === "multiple_persons" || vType === "multiple_persons_warning";
                                 proctorWarnings += 1;
-                                document.getElementById("strikeCounter").innerText = `Alerts: ${{proctorWarnings}}`;
+                                violationHistory.push({{ type: vType, message: data.message, timestamp: new Date().toISOString() }});
+                                document.getElementById("strikeCounter").innerText = `Alerts: ${{proctorWarnings}}/3`;
                                 showProctorAlert(`⚠ PROCTOR ALERT: ${{data.message}}`);
+
+                                if (pStat && (vType.includes("person"))) {{
+                                    pStat.innerText = vType === "no_person" ? "Person: Missing" : "Person: Multiple!";
+                                    pStat.style.color = "#f87171";
+                                }}
+                                if (dStat && vType === "mobile_phone") {{
+                                    dStat.innerText = "Device: Detected!";
+                                    dStat.style.color = "#f87171";
+                                }}
+                                if (isCritical || proctorWarnings >= 3) {{
+                                    await terminateForProctorViolation(data.message || "Critical proctoring violation detected.");
+                                }}
+                            }} else {{
+                                if (pStat) {{ pStat.innerText = "Person: OK"; pStat.style.color = "#34d399"; }}
+                                if (dStat) {{ dStat.innerText = "Device: Clear"; dStat.style.color = "#34d399"; }}
                             }}
                         }}
                     }} catch (e) {{}}
-                }}, 4000);
+                }}, 3000);
             }}
 
             window.addEventListener("DOMContentLoaded", initCameraAndVoice);
