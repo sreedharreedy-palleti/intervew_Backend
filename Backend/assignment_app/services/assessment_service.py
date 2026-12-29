@@ -227,13 +227,22 @@ async def service_get_or_create_assignment(
         )
     )
 
-    # If assignment is already submitted, candidate can view the report
+    # Once exam is completed, block re-entry in the exam portal/app (unless unlimited trial).
+    # Web dashboard results view (from_app=False) can still read the submitted report.
     if assign_doc and assign_doc.get("status") == "submitted":
+        if from_app and not is_unlimited:
+            return sanitize_assignment_for_client(
+                assign_doc,
+                locked=True,
+                lock_msg="Assessment Completed: You have already completed and submitted this exam. It cannot be opened again.",
+                schedule_status="completed",
+                can_start=False,
+            )
         return sanitize_assignment_for_client(assign_doc, locked=False, can_start=True)
 
-    # If previous attempt was terminated by mistake, entering valid credentials or desktop app unlocks fresh attempt
+    # Once exam is terminated for any compliance/proctor violation, permanently lock it (unless unlimited trial).
     if assign_doc and assign_doc.get("status") == "terminated_violation":
-        if is_unlimited or from_app or has_valid_code:
+        if is_unlimited:
             await db["assignments"].update_one(
                 {"assignment_token": assignment_token},
                 {
@@ -254,7 +263,14 @@ async def service_get_or_create_assignment(
             assign_doc["terminated_at"] = None
             assign_doc["termination_reason"] = None
         else:
-            return sanitize_assignment_for_client(assign_doc, locked=False, can_start=True)
+            reason = assign_doc.get("termination_reason") or "Proctoring compliance violation"
+            return sanitize_assignment_for_client(
+                assign_doc,
+                locked=True,
+                lock_msg=f"Assessment Terminated: This exam was locked due to a compliance violation ({reason}) and cannot be opened again.",
+                schedule_status="terminated_violation",
+                can_start=False,
+            )
 
     can_start, schedule_status, schedule_msg, sched_iso, sched_display = parse_and_check_schedule(
         scheduled_dt_raw

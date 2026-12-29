@@ -67,21 +67,20 @@ async def service_verify_exam_access(
             detail="Access Denied: The Username or Unique Exam Code does not match the invitation credentials.",
         )
 
-    # If assessment was previously terminated (e.g. from screen switch bug), reset it so candidate can start clean
-    if assign_doc and assign_doc.get("status") == "terminated_violation":
-        await db["assignments"].update_one(
-            {"assignment_token": assignment_token},
-            {
-                "$set": {
-                    "status": "pending",
-                    "strike_count": 0,
-                    "proctor_logs": [],
-                    "proctor_violation_history": [],
-                    "terminated_at": None,
-                    "termination_reason": None,
-                }
-            }
-        )
+    # Block re-entry once exam is completed or terminated for compliance violation (unless unlimited trial)
+    if assign_doc and not is_unlimited:
+        status_val = (assign_doc.get("status") or "").strip().lower()
+        if status_val == "submitted":
+            raise HTTPException(
+                status_code=403,
+                detail="Assessment Completed: You have already completed and submitted this exam. It cannot be opened again.",
+            )
+        if status_val == "terminated_violation":
+            reason = assign_doc.get("termination_reason") or "Proctoring compliance violation"
+            raise HTTPException(
+                status_code=403,
+                detail=f"Assessment Terminated: This exam was locked due to a compliance violation ({reason}) and cannot be opened again.",
+            )
 
     # 2. Check schedule info (informational display)
     can_start, schedule_status, schedule_msg, sched_iso, sched_display = parse_and_check_schedule(

@@ -99,6 +99,19 @@ async def lookup_assignment_by_credentials(
             email_found_in_db = True
             doc_code = assign_doc.get("unique_code", "")
             if is_unlimited or _codes_match(code, doc_code) or (clean_code and clean_code == _normalize_exam_code(doc_code)):
+                if not is_unlimited:
+                    doc_status = (assign_doc.get("status") or "").strip().lower()
+                    if doc_status == "submitted":
+                        raise HTTPException(
+                            status_code=403,
+                            detail="Assessment Completed: You have already completed and submitted this exam. It cannot be opened again.",
+                        )
+                    if doc_status == "terminated_violation":
+                        reason = assign_doc.get("termination_reason") or "Proctoring compliance violation"
+                        raise HTTPException(
+                            status_code=403,
+                            detail=f"Assessment Terminated: This exam was locked due to a compliance violation ({reason}) and cannot be opened again.",
+                        )
                 return {
                     "assignment_token": assign_doc["assignment_token"],
                     "candidate_name": assign_doc.get("candidate_name", "Candidate"),
@@ -127,6 +140,21 @@ async def lookup_assignment_by_credentials(
             {"$set": {"enrolled_students.$.assignment_token": token}}
         )
         matched_student["assignment_token"] = token
+    elif not is_unlimited:
+        existing_assign = await db["assignments"].find_one({"assignment_token": token})
+        if existing_assign:
+            ex_status = (existing_assign.get("status") or "").strip().lower()
+            if ex_status == "submitted":
+                raise HTTPException(
+                    status_code=403,
+                    detail="Assessment Completed: You have already completed and submitted this exam. It cannot be opened again.",
+                )
+            if ex_status == "terminated_violation":
+                reason = existing_assign.get("termination_reason") or "Proctoring compliance violation"
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"Assessment Terminated: This exam was locked due to a compliance violation ({reason}) and cannot be opened again.",
+                )
 
     return {
         "assignment_token": token,

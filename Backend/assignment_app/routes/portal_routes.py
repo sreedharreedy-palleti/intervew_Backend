@@ -442,6 +442,13 @@ async def launch_assessment_window(assignment_token: str):
                 setTimeout(() => {{ el.style.display = "none"; }}, 5000);
             }}
 
+            function closeExamWindow(delayMs) {{
+                setTimeout(() => {{
+                    try {{ window.open("", "_self"); }} catch (e) {{}}
+                    try {{ window.close(); }} catch (e) {{}}
+                }}, delayMs);
+            }}
+
             async function terminateForProctorViolation(reason) {{
                 if (isTerminated) return;
                 isTerminated = true;
@@ -458,9 +465,10 @@ async def launch_assessment_window(assignment_token: str):
                 }} catch (e) {{}}
                 const modal = document.getElementById("authModal");
                 if (modal) {{
-                    modal.innerHTML = `<div class="auth-box" style="border-color:#ef4444;"><h3 style="color:#f87171;margin-bottom:10px;">Assessment Terminated</h3><p style="color:#cbd5e1;font-size:13px;line-height:1.5;">${{reason}}</p></div>`;
+                    modal.innerHTML = `<div class="auth-box" style="border-color:#ef4444;"><h3 style="color:#f87171;margin-bottom:10px;">Assessment Terminated</h3><p style="color:#cbd5e1;font-size:13px;line-height:1.5;margin-bottom:12px;">${{reason}}</p><p style="color:#94a3b8;font-size:12px;margin-bottom:16px;">This assessment is now locked and cannot be reopened. Exiting...</p><button class="btn btn-submit" style="width:100%;background:#ef4444;" onclick="window.close()">Exit Exam</button></div>`;
                     modal.style.display = "flex";
                 }}
+                closeExamWindow(3500);
             }}
 
             function startProctorLoop() {{
@@ -610,7 +618,7 @@ async def launch_assessment_window(assignment_token: str):
             }}
 
             async function runTests() {{
-                if (!currentQuestion) return;
+                if (!currentQuestion || isTerminated) return;
                 const consoleElem = document.getElementById("consoleOutput");
                 consoleElem.innerText = "> Running test cases against sandbox...";
 
@@ -632,7 +640,7 @@ async def launch_assessment_window(assignment_token: str):
             }}
 
             async function submitCode() {{
-                if (!currentQuestion) return;
+                if (!currentQuestion || isTerminated) return;
                 const consoleElem = document.getElementById("consoleOutput");
                 consoleElem.innerText = "> Submitting and triggering AI review...";
 
@@ -650,7 +658,26 @@ async def launch_assessment_window(assignment_token: str):
                     body: JSON.stringify(payload)
                 }});
                 const data = await res.json();
-                consoleElem.innerText = `> Final Score: ${{data.score}}%\\n> Review: ${{data.ai_review ? data.ai_review.technical_feedback : "Evaluation completed."}}`;
+                if (!res.ok) {{
+                    consoleElem.innerText = `> Submission blocked: ${{data.detail || "Unable to submit."}}`;
+                    return;
+                }}
+
+                isTerminated = true;
+                if (proctorInterval) clearInterval(proctorInterval);
+                if (mediaStream) {{
+                    mediaStream.getTracks().forEach((t) => t.stop());
+                }}
+
+                const feedback = data.ai_review ? data.ai_review.technical_feedback : "Evaluation completed.";
+                consoleElem.innerText = `> Final Score: ${{data.score}}%\\n> Review: ${{feedback}}`;
+
+                const modal = document.getElementById("authModal");
+                if (modal) {{
+                    modal.innerHTML = `<div class="auth-box" style="border-color:#10b981;"><h3 style="color:#34d399;margin-bottom:10px;">Assessment Completed</h3><p style="color:#cbd5e1;font-size:13px;line-height:1.5;margin-bottom:10px;">Final Score: <strong>${{data.score}}%</strong></p><p style="color:#94a3b8;font-size:12px;margin-bottom:16px;">Your exam has been submitted and locked. It cannot be reopened. Exiting...</p><button class="btn btn-submit" style="width:100%;" onclick="window.close()">Exit Exam</button></div>`;
+                    modal.style.display = "flex";
+                }}
+                closeExamWindow(3500);
             }}
         </script>
     </body>
