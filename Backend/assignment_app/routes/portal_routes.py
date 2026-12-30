@@ -141,12 +141,18 @@ async def download_assignment_app(
 
 
 @router.get("/app/launch/{assignment_token}", response_class=HTMLResponse)
-async def launch_assessment_window(assignment_token: str):
+async def launch_assessment_window(assignment_token: str, request: Request):
     """
     Renders the AI coding assignment directly in the browser window.
     CSS is loaded strictly from the Frontend (/portal.css).
     """
-    frontend_url = (os.getenv("FRONTEND_URL") or "http://localhost:5173").strip().rstrip("/")
+    raw_frontend = (os.getenv("FRONTEND_URL") or "").strip().strip('"').strip("'").rstrip("/")
+    host = (request.headers.get("host") or "").lower()
+    is_local_request = "localhost" in host or "127.0.0.1" in host
+    if not raw_frontend or (not is_local_request and ("localhost" in raw_frontend or "127.0.0.1" in raw_frontend)):
+        frontend_url = "https://aiintervew.netlify.app"
+    else:
+        frontend_url = raw_frontend
     html_content = f"""
     <!DOCTYPE html>
     <html lang="en">
