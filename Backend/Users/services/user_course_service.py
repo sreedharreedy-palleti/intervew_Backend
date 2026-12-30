@@ -8,7 +8,7 @@ from fastapi import HTTPException, UploadFile, BackgroundTasks
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
 # Imports pointing directly to your Resume_Analysis folder
-from Resume_Analysis.resume_parser import extract_resume_text
+from Resume_Analysis.resume_parser import extract_resume_text, extract_resume_layout_metrics
 from Resume_Analysis.gemini_ats_client import run_ats_evaluation
 from Resume_Analysis.email_templates import notify_shortlisted_candidate, notify_rejected_candidate
 from Users.services.resume_storage_service import (
@@ -163,16 +163,20 @@ async def service_enroll_user_with_ai(
         if not file_bytes:
             raise HTTPException(status_code=400, detail="Uploaded resume file is empty")
 
-        # 3. Extract text from in-memory bytes using Resume_Analysis
+        # 3. Extract text & side-margin layout metrics from in-memory bytes
         extracted_text = extract_resume_text(file_bytes, resume_file.filename)
         if not extracted_text:
             extracted_text = "No extractable text was found in the uploaded file."
+        layout_metrics = extract_resume_layout_metrics(file_bytes, resume_file.filename)
 
-        # 4. Evaluate ATS match with Google Gemini API
+        # 4. Evaluate ATS match with course main topics, side margins, and Google Gemini API
         evaluation_result = await run_ats_evaluation(
             resume_text=extracted_text,
             course_title=course_doc.get("title", ""),
-            course_description=course_doc.get("description", "")
+            course_description=course_doc.get("description", ""),
+            prerequisites=course_doc.get("prerequisites", []),
+            syllabus=course_doc.get("syllabus", []),
+            layout_metrics=layout_metrics,
         )
 
         ats_score = int(evaluation_result.get("ats_score", 0))
