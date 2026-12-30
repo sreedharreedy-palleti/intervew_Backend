@@ -452,9 +452,48 @@ async def launch_assessment_window(assignment_token: str, request: Request):
                 closeExamWindow(3500);
             }}
 
+            function makePipDraggable() {{
+                const pip = document.getElementById("proctorPip");
+                if (!pip || pip.dataset.draggableInit) return;
+                pip.dataset.draggableInit = "1";
+                pip.title = "Drag to move camera anywhere on screen";
+                let dragging = false;
+                let offsetX = 0;
+                let offsetY = 0;
+                const startDrag = (cx, cy) => {{
+                    const rect = pip.getBoundingClientRect();
+                    dragging = true;
+                    offsetX = cx - rect.left;
+                    offsetY = cy - rect.top;
+                }};
+                const moveDrag = (cx, cy) => {{
+                    if (!dragging) return;
+                    const rect = pip.getBoundingClientRect();
+                    const maxX = Math.max(8, window.innerWidth - rect.width - 8);
+                    const maxY = Math.max(8, window.innerHeight - rect.height - 8);
+                    const x = Math.min(maxX, Math.max(8, cx - offsetX));
+                    const y = Math.min(maxY, Math.max(8, cy - offsetY));
+                    pip.style.left = x + "px";
+                    pip.style.top = y + "px";
+                    pip.style.right = "auto";
+                    pip.style.bottom = "auto";
+                }};
+                pip.addEventListener("mousedown", (e) => startDrag(e.clientX, e.clientY));
+                window.addEventListener("mousemove", (e) => moveDrag(e.clientX, e.clientY));
+                window.addEventListener("mouseup", () => {{ dragging = false; }});
+                pip.addEventListener("touchstart", (e) => {{
+                    if (e.touches && e.touches[0]) startDrag(e.touches[0].clientX, e.touches[0].clientY);
+                }}, {{ passive: true }});
+                window.addEventListener("touchmove", (e) => {{
+                    if (e.touches && e.touches[0]) moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+                }}, {{ passive: true }});
+                window.addEventListener("touchend", () => {{ dragging = false; }});
+            }}
+
             function startProctorLoop() {{
                 if (proctorInterval) clearInterval(proctorInterval);
                 document.getElementById("proctorPip").style.display = "block";
+                makePipDraggable();
                 if (audioCtx && audioCtx.state === "suspended") {{
                     audioCtx.resume().catch(() => {{}});
                 }}
