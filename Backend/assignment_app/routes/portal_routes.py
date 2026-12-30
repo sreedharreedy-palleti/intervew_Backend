@@ -264,26 +264,71 @@ async def launch_assessment_window(assignment_token: str, request: Request):
                     analyser.smoothingTimeConstant = 0.4;
                     src.connect(analyser);
                     const dataArr = new Uint8Array(analyser.frequencyBinCount);
+                    const timeArr = new Uint8Array(analyser.fftSize);
+                    let humanVoiceFrames = 0;
+                    let soundAlertCooldown = 0;
+                    const HUMAN_VOICE_DB_LIMIT = 45;
+                    const SOUND_ALERT_DB_LIMIT = 55;
                     const pollVoice = () => {{
                         if (isTerminated) return;
                         analyser.getByteFrequencyData(dataArr);
-                        let sum = 0;
-                        for (let i = 0; i < dataArr.length; i++) sum += dataArr[i];
-                        audioLevel = Math.min(100, Math.round((sum / dataArr.length / 128) * 100));
+                        analyser.getByteTimeDomainData(timeArr);
+
+                        // Compute RMS -> decibels (0-100 dB scale)
+                        let sqSum = 0;
+                        for (let i = 0; i < timeArr.length; i++) {{
+                            const norm = (timeArr[i] - 128) / 128;
+                            sqSum += norm * norm;
+                        }}
+                        const rms = Math.sqrt(sqSum / timeArr.length);
+                        const dbLevel = Math.max(0, Math.min(100, Math.round(20 * Math.log10(rms + 1e-6) + 95)));
+                        audioLevel = dbLevel;
+
+                        // Speech-band frequency energy (~300Hz-3400Hz -> bins 2..18)
+                        let totalFreq = 0;
+                        for (let i = 0; i < dataArr.length; i++) totalFreq += dataArr[i];
+                        const avgFreq = totalFreq / dataArr.length;
+                        let speechSum = 0;
+                        const sStart = 2, sEnd = Math.min(18, dataArr.length - 1);
+                        for (let i = sStart; i <= sEnd; i++) speechSum += dataArr[i];
+                        const speechAvg = speechSum / Math.max(1, sEnd - sStart + 1);
+                        const isHumanVoice = speechAvg >= 20 && speechAvg >= avgFreq * 1.1 && dbLevel >= HUMAN_VOICE_DB_LIMIT;
+
+                        const barPct = Math.min(100, Math.max(0, dbLevel));
                         const b1 = document.getElementById("precheckVoiceBar");
                         const b2 = document.getElementById("liveVoiceBar");
                         const vStat = document.getElementById("voiceStat");
-                        if (b1) b1.style.width = `${{audioLevel}}%`;
-                        if (b2) b2.style.width = `${{audioLevel}}%`;
-                        if (vStat) {{
-                            if (audioLevel > 28) {{
-                                vStat.innerText = "Voice: Detected";
+                        if (b1) b1.style.width = `${{barPct}}%`;
+                        if (b2) b2.style.width = `${{barPct}}%`;
+
+                        if (isHumanVoice) {{
+                            humanVoiceFrames++;
+                            if (vStat) {{
+                                vStat.innerText = `Voice: ${{dbLevel}} dB!`;
+                                vStat.style.color = "#f87171";
+                            }}
+                            if (humanVoiceFrames >= 12 && document.getElementById("authModal")?.style.display === "none") {{
+                                terminateForProctorViolation(`CRITICAL VIOLATION: Human voice detected (${{dbLevel}} dB)! Exam exited.`);
+                                return;
+                            }}
+                        }} else if (dbLevel >= SOUND_ALERT_DB_LIMIT) {{
+                            humanVoiceFrames = Math.max(0, humanVoiceFrames - 1);
+                            if (vStat) {{
+                                vStat.innerText = `Sound: ${{dbLevel}} dB`;
                                 vStat.style.color = "#fbbf24";
-                            }} else {{
-                                vStat.innerText = "Voice: Quiet";
+                            }}
+                            if (soundAlertCooldown <= 0 && document.getElementById("authModal")?.style.display === "none") {{
+                                showProctorAlert(`⚠ SOUND ALERT: Background sound detected (${{dbLevel}} dB). Keep quiet!`);
+                                soundAlertCooldown = 180;
+                            }}
+                        }} else {{
+                            humanVoiceFrames = Math.max(0, humanVoiceFrames - 1);
+                            if (vStat) {{
+                                vStat.innerText = `Sound: ${{dbLevel}} dB`;
                                 vStat.style.color = "#34d399";
                             }}
                         }}
+                        if (soundAlertCooldown > 0) soundAlertCooldown--;
                         requestAnimationFrame(pollVoice);
                     }};
                     pollVoice();
@@ -517,7 +562,7 @@ async def launch_assessment_window(assignment_token: str, request: Request):
                                 screen_visible: !document.hidden,
                                 fullscreen_active: Boolean(document.fullscreenElement),
                                 audio_noise_level: audioLevel,
-                                voice_detected: audioLevel > 22,
+                                voice_detected: audioLevel >= 45,
                                 warning_count: proctorWarnings
                             }})
                         }});

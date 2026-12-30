@@ -308,35 +308,45 @@ def run_yolo_deep_learning_analysis(image_base64_data):
 
 
 # -----------------------------
-# Audio Analysis
+# Audio Analysis (Decibel + Human Voice Thresholds)
 # -----------------------------
+HUMAN_VOICE_DB_LIMIT = 45.0  # Small dB limit for human speech -> immediate exit
+SOUND_ALERT_DB_LIMIT = 55.0  # General sound/noise dB limit -> warning alert
+
+
 def analyze_audio_deep_learning(
     audio_noise_level,
     voice_detected,
     spike_counter=0
 ):
 
-    violation = False
+    voice_violation = False
+    sound_alert = False
+    should_terminate = False
+    db_level = float(audio_noise_level or 0.0)
 
     details = {
-        "audio_level": audio_noise_level,
-        "voice_detected": voice_detected,
+        "audio_level_db": round(db_level, 1),
+        "voice_detected": bool(voice_detected),
+        "human_voice_db_limit": HUMAN_VOICE_DB_LIMIT,
+        "sound_alert_db_limit": SOUND_ALERT_DB_LIMIT,
         "classification": "Quiet"
     }
 
-    if voice_detected and audio_noise_level > 55:
-
-        details["classification"] = "Active Conversation"
-        violation = True
-
-    elif audio_noise_level > 70:
-        details["classification"] = "Loud Environment"
-
-    elif audio_noise_level > 30:
+    if voice_detected and db_level >= HUMAN_VOICE_DB_LIMIT:
+        details["classification"] = "Human Voice Detected"
+        voice_violation = True
+        should_terminate = True
+    elif db_level >= SOUND_ALERT_DB_LIMIT:
+        details["classification"] = "Ambient Sound Alert"
+        sound_alert = True
+    elif db_level > 30:
         details["classification"] = "Normal Room"
 
     return {
-        "is_voice_violation": violation,
+        "is_voice_violation": voice_violation,
+        "is_sound_alert": sound_alert,
+        "should_terminate": should_terminate,
         "details": details
     }
 

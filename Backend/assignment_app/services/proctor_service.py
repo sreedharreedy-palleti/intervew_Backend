@@ -166,18 +166,27 @@ async def service_analyze_frame(
         # Fullscreen not active: flag as informational/mild warning, not automatic termination
         details["fullscreen_active"] = False
 
-    # 2. Voice & Audio Activity Detection via Deep Learning
+    # 2. Voice & Audio Activity Detection (Decibel Limits: Sound Alert vs Human Voice Exit)
     audio_dl = analyze_audio_deep_learning(
         audio_noise_level=payload.audio_noise_level or 0.0,
         voice_detected=bool(payload.voice_detected),
     )
     details["audio_deep_learning"] = audio_dl["details"]
+    db_val = round(float(payload.audio_noise_level or 0.0), 1)
     if audio_dl["is_voice_violation"]:
         violation_detected = True
-        violation_type = "other_voice"
+        violation_type = "human_voice"
+        severity = "critical"
+        should_terminate = True
+        message = f"CRITICAL VIOLATION: Human voice detected ({db_val} dB)! Immediate exam exit triggered."
+        details["audio_noise_level"] = db_val
+    elif audio_dl.get("is_sound_alert"):
+        violation_detected = True
+        violation_type = "sound_alert"
         severity = "warning"
-        message = "AUDIO ALERT: Secondary voice or external conversation detected in your room!"
-        details["audio_noise_level"] = payload.audio_noise_level
+        should_terminate = False
+        message = f"SOUND ALERT: Background sound detected ({db_val} dB). Please maintain silence."
+        details["audio_noise_level"] = db_val
 
     # 3. Deep Learning Vision Analysis (YOLO11n for Face & Mobile Phone Detection)
     if payload.image_base64:
