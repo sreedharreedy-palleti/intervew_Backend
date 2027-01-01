@@ -28,6 +28,7 @@ from Users.routes import users_router
 from assignment_app.routes import assignment_router
 from intervew_app.routes import interview_router
 from Chatbot.routes import chatbot_router
+from Jobs import jobs_router
 from Users.services.resume_storage_service import (
     migrate_disk_resumes_to_mongo,
     service_get_resume_file,
@@ -64,6 +65,7 @@ app.include_router(users_router, prefix="/api/v1/user")
 app.include_router(assignment_router, prefix="/api/v1/assignment")
 app.include_router(interview_router, prefix="/api/v1/interview")
 app.include_router(chatbot_router, prefix="/api/v1/chatbot")
+app.include_router(jobs_router, prefix="/api/v1/jobs")
 
 
 @app.exception_handler(Exception)
