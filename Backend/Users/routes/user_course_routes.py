@@ -10,18 +10,8 @@ from Users.services.user_course_service import (
     service_enroll_user_with_ai,
     service_get_resume_file,
 )
-from Users.services.user_profile_service import service_get_user_profile
 
 router = APIRouter()
-
-
-@router.get("/profile")
-async def get_candidate_profile(
-    db: AsyncIOMotorDatabase = Depends(get_database),
-    current_user: dict = Depends(get_current_user),
-):
-    """Returns aggregated candidate profile stats, ATS history, badges, and activity."""
-    return await service_get_user_profile(current_user, db)
 
 
 @router.get("", response_model=List[CourseUserResponse])
