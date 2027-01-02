@@ -1,8 +1,8 @@
-from typing import List
+from typing import List, Optional
 from fastapi import APIRouter, Depends, Form, File, UploadFile, BackgroundTasks, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from database import get_database
-from auth.services.security_service import get_current_user
+from auth.services.security_service import get_current_user, get_optional_current_user
 from Users.schemas.user_course_schemas import CourseUserResponse, EnrollmentApplicationResponse
 from Users.services.user_course_service import (
     service_get_user_courses,
@@ -18,9 +18,11 @@ router = APIRouter()
 @router.get("/", response_model=List[CourseUserResponse])
 async def get_courses_catalog(
     db: AsyncIOMotorDatabase = Depends(get_database),
-    current_user: dict = Depends(get_current_user),
+    current_user: Optional[dict] = Depends(get_optional_current_user),
 ):
-    return await service_get_user_courses(str(current_user["_id"]), db, current_user.get("email", ""))
+    uid = str(current_user["_id"]) if current_user else ""
+    email = current_user.get("email", "") if current_user else ""
+    return await service_get_user_courses(uid, db, email)
 
 
 @router.get("/resume/{resume_id}")
@@ -38,9 +40,11 @@ async def get_candidate_resume(
 async def get_course_details(
     course_id: str,
     db: AsyncIOMotorDatabase = Depends(get_database),
-    current_user: dict = Depends(get_current_user),
+    current_user: Optional[dict] = Depends(get_optional_current_user),
 ):
-    return await service_get_user_course_detail(course_id, str(current_user["_id"]), db, current_user.get("email", ""))
+    uid = str(current_user["_id"]) if current_user else ""
+    email = current_user.get("email", "") if current_user else ""
+    return await service_get_user_course_detail(course_id, uid, db, email)
 
 
 @router.post("/{course_id}/enroll", response_model=EnrollmentApplicationResponse, status_code=status.HTTP_200_OK)

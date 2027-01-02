@@ -4,11 +4,13 @@ from datetime import datetime, timedelta, timezone
 import bcrypt
 from jose import jwt, JWTError
 from bson import ObjectId
+from typing import Optional
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from database import get_database
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/user/login")
+optional_oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/user/login", auto_error=False)
 
 JWT_SECRET = os.getenv("JWT_SECRET_KEY", "your-super-secret-key-2026")
 JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
@@ -67,6 +69,23 @@ async def get_current_user(
     if not user:
         raise credentials_exception
     return user
+
+
+async def get_optional_current_user(
+    token: Optional[str] = Depends(optional_oauth2_scheme),
+    db=Depends(get_database),
+) -> Optional[dict]:
+    """Returns the authenticated user if a valid Bearer token is present, otherwise None."""
+    if not token:
+        return None
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        user_id = payload.get("sub")
+        if not user_id or not ObjectId.is_valid(user_id):
+            return None
+        return await db["users"].find_one({"_id": ObjectId(user_id)})
+    except Exception:
+        return None
 
 
 async def require_admin(current_user: dict = Depends(get_current_user)) -> dict:
