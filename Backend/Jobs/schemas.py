@@ -7,6 +7,7 @@ class JobItem(BaseModel):
     company_name: str
     title: str
     description: str
+    sections: Optional[dict] = None
     remote: bool = False
     url: str
     tags: List[str] = []

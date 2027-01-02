@@ -7,24 +7,90 @@ from fastapi import HTTPException
 ARBEITNOW_API_URL = "https://www.arbeitnow.com/api/job-board-api"
 
 
-def _clean_html(raw_html: str) -> str:
+def _html_to_lines(raw_html: str) -> List[str]:
+    """Converts HTML into clean preserved lines and bullet items."""
     if not raw_html:
-        return ""
+        return []
     text = html.unescape(raw_html)
+    text = re.sub(r"(?i)<li[^>]*>", "\n• ", text)
+    text = re.sub(r"(?i)<br\s*/?>", "\n", text)
+    text = re.sub(r"(?i)</(p|div|h[1-6]|li|ul|ol|tr|section|article)>", "\n", text)
     text = re.sub(r"<[^>]+>", " ", text)
     text = html.unescape(text)
-    return re.sub(r"\s+", " ", text).strip()
+    lines = []
+    for raw_line in text.splitlines():
+        cleaned = re.sub(r"\s+", " ", raw_line).strip()
+        if cleaned:
+            lines.append(cleaned)
+    return lines
+
+
+def _clean_html(raw_html: str) -> str:
+    return "\n".join(_html_to_lines(raw_html))
+
+
+def _classify_heading(line: str) -> Optional[str]:
+    clean = line.strip().rstrip(":").lower()
+    if len(clean) > 65 or line.startswith("•"):
+        return None
+    if any(k in clean for k in ("about", "overview", "who we are", "the role", "company", "mission")):
+        return "about"
+    if any(k in clean for k in ("skill", "tech stack", "technologies", "tools")):
+        return "skills"
+    if any(k in clean for k in ("experience", "requirement", "qualification", "what you bring", "who you are", "must have", "nice to have", "profile")):
+        return "experience"
+    if any(k in clean for k in ("responsibilit", "what you'll do", "what you will do", "your role", "day to day", "duties", "tasks")):
+        return "responsibilities"
+    if any(k in clean for k in ("benefit", "perk", "offer", "compensation", "salary", "why join", "what we offer")):
+        return "benefits"
+    return None
+
+
+def _parse_job_sections(raw_html: str, tags: List[str]) -> Dict[str, Any]:
+    """
+    Organizes job details into ordered sections:
+      1. about
+      2. skills
+      3. experience
+      4. responsibilities
+      5. benefits / other
+    """
+    lines = _html_to_lines(raw_html)
+    sections: Dict[str, List[str]] = {
+        "about": [],
+        "skills": list(tags or []),
+        "experience": [],
+        "responsibilities": [],
+        "benefits": [],
+        "other": [],
+    }
+
+    current = "about"
+    for line in lines:
+        heading_cat = _classify_heading(line)
+        if heading_cat:
+            current = heading_cat
+            # Skip pure short heading lines; keep if it also has inline content
+            if len(line.rstrip(":")) <= 45:
+                continue
+        if line not in sections[current]:
+            sections[current].append(line)
+
+    return sections
 
 
 def _normalize_job(item: Dict[str, Any]) -> Dict[str, Any]:
+    raw_desc = item.get("description") or ""
+    tags = item.get("tags") or []
     return {
         "slug": item.get("slug") or "",
         "company_name": item.get("company_name") or "Unknown Company",
         "title": item.get("title") or "Untitled Role",
-        "description": _clean_html(item.get("description") or ""),
+        "description": _clean_html(raw_desc),
+        "sections": _parse_job_sections(raw_desc, tags),
         "remote": bool(item.get("remote", False)),
         "url": item.get("url") or "",
-        "tags": item.get("tags") or [],
+        "tags": tags,
         "job_types": item.get("job_types") or [],
         "location": item.get("location") or "",
         "created_at": item.get("created_at"),
