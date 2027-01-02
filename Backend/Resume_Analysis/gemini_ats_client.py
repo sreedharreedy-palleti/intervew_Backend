@@ -240,6 +240,62 @@ def _compute_objective_ats_score(
         top_missing = (missing_title + missing_detail)[:6]
         missing_resume_items.append(f"Missing target keywords: {', '.join(top_missing)}")
 
+    # Per-category specific missing details (what is actually missing on the resume)
+    kw_missing = (missing_title + missing_detail)[:5]
+    missing_course_tech = [sk for sk in course_tech if sk not in resume_tech][:5] if course_tech else []
+    skill_gaps = list(missing_course_tech)
+    if not has_cert:
+        skill_gaps.append("Certifications")
+    if not has_soft:
+        skill_gaps.append("Soft skills")
+
+    exp_gaps = []
+    if not any(m in norm_resume for m in ("experience", "work history", "employment")):
+        exp_gaps.append("Work experience section")
+    if not any(m in norm_resume for m in ("internship", "intern", "trainee")):
+        exp_gaps.append("Internship details")
+    if not re.search(r"\b(20\d{2}\s*[-–to]+\s*(20\d{2}|present|current)|\d+\+?\s*(years?|yrs?|months?))\b", norm_resume):
+        exp_gaps.append("Employment duration / dates")
+
+    proj_gaps = []
+    if not any(m in norm_resume for m in ("projects", "project", "portfolio", "github")):
+        proj_gaps.append("Projects section")
+    if not any(m in norm_resume for m in ("technologies", "tech stack", "built using", "implemented using", "architecture")):
+        proj_gaps.append("Technologies used in projects")
+    if quant_hits == 0:
+        proj_gaps.append("Measurable results / metrics (%)")
+
+    edu_gaps = []
+    if not any(m in norm_resume for m in ("b.tech", "b.e", "bachelor", "m.tech", "master", "mca", "bca", "b.sc", "degree")):
+        edu_gaps.append("Degree name")
+    if not any(m in norm_resume for m in ("computer science", "cse", "information technology", "ai", "data science", "ece", "engineering")):
+        edu_gaps.append("Branch / specialization")
+    if not re.search(r"\b(cgpa|gpa|percentage|\d\.\d{1,2}\s*/\s*10|\d{2}%)\b", norm_resume):
+        edu_gaps.append("CGPA / percentage")
+
+    fmt_gaps = []
+    if layout_metrics:
+        l_in = layout_metrics.get("left_margin_in")
+        r_in = layout_metrics.get("right_margin_in")
+        if l_in is not None and r_in is not None and (l_in < 0.45 or r_in < 0.45 or l_in > 1.05 or r_in > 1.05 or abs(l_in - r_in) > 0.2):
+            fmt_gaps.append(f"Side margins L:{l_in} in, R:{r_in} in (use 0.5–1.0 in)")
+        if layout_metrics.get("columns_detected", 1) > 1:
+            fmt_gaps.append("Multi-column layout (use single column)")
+        if layout_metrics.get("bullet_points_count", 0) < 3:
+            fmt_gaps.append("Standard bullet points")
+
+    struct_gaps = [label for label, present in section_checks if not present]
+
+    category_missing = {
+        "keywords": ", ".join(kw_missing) if kw_missing else "All primary keywords covered",
+        "skills": ", ".join(skill_gaps[:4]) if skill_gaps else "All core skills covered",
+        "experience": ", ".join(exp_gaps) if exp_gaps else "Experience details complete",
+        "projects": ", ".join(proj_gaps) if proj_gaps else "Project details complete",
+        "education": ", ".join(edu_gaps) if edu_gaps else "Education details complete",
+        "formatting": ", ".join(fmt_gaps) if fmt_gaps else "ATS-friendly formatting",
+        "structure": ", ".join(struct_gaps) if struct_gaps else "All core sections present",
+    }
+
     total_score = int(round(max(0.0, min(100.0, (
         keyword_score
         + skills_score
@@ -263,6 +319,7 @@ def _compute_objective_ats_score(
         "missing_topics": (missing_title + missing_detail)[:8],
         "matched_skills": resume_tech[:12],
         "missing_resume_items": missing_resume_items,
+        "category_missing": category_missing,
         "word_count": word_count,
     }
 
@@ -342,6 +399,7 @@ Return this exact JSON structure:
         "resume_formatting_10": obj["resume_formatting"],
         "resume_structure_5": obj["resume_structure"],
         "objective_score": obj["objective_score"],
+        "category_missing": obj.get("category_missing", {}),
     }
 
     key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or GEMINI_API_KEY
