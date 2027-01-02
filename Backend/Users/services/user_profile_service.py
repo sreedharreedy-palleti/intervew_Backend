@@ -81,23 +81,46 @@ async def service_get_user_profile(current_user: dict, db: AsyncIOMotorDatabase)
 
     # 3. Coding assignments
     assignments_list: List[Dict[str, Any]] = []
+    assessment_graph: List[Dict[str, Any]] = []
     async for asg in db["assignments"].find({"$or": [{"user_id": uid}, {"candidate_email": email}]}):
+        dt_str = _to_date_str(asg.get("submitted_at") or asg.get("started_at") or asg.get("created_at"))
         _bump_date(asg.get("submitted_at") or asg.get("started_at") or asg.get("created_at"))
+        sc = asg.get("score")
+        st = asg.get("status", "pending")
         assignments_list.append({
             "course_title": asg.get("course_title", "Assessment"),
-            "status": asg.get("status", "pending"),
-            "score": asg.get("score"),
+            "status": st,
+            "score": sc,
         })
+        if st == "submitted" and sc is not None:
+            assessment_graph.append({
+                "type": "AI Assignment",
+                "title": asg.get("course_title", "AI Assignment"),
+                "score": round(float(sc), 1),
+                "date": dt_str,
+            })
 
     # 4. AI Interviews
     interviews_list: List[Dict[str, Any]] = []
     async for intv in db["interviews"].find({"$or": [{"user_id": uid}, {"candidate_email": email}]}):
+        dt_str = _to_date_str(intv.get("completed_at") or intv.get("started_at") or intv.get("created_at"))
         _bump_date(intv.get("completed_at") or intv.get("started_at") or intv.get("created_at"))
+        sc = intv.get("interview_score") if intv.get("interview_score") is not None else intv.get("score")
+        st = intv.get("status", "pending")
         interviews_list.append({
             "course_title": intv.get("course_title", "AI Interview"),
-            "status": intv.get("status", "pending"),
-            "score": intv.get("interview_score") or intv.get("score"),
+            "status": st,
+            "score": sc,
         })
+        if st == "completed" and sc is not None:
+            assessment_graph.append({
+                "type": "AI Interview",
+                "title": intv.get("course_title", "AI Interview"),
+                "score": round(float(sc), 1),
+                "date": dt_str,
+            })
+
+    assessment_graph.sort(key=lambda x: x.get("date") or "")
 
     # Compute summary metrics
     all_ats = [a["ats_score"] for a in (course_apps + job_apps) if a.get("ats_score") is not None]
@@ -164,5 +187,6 @@ async def service_get_user_profile(current_user: dict, db: AsyncIOMotorDatabase)
         "badges": badges,
         "top_skills": top_skills,
         "ats_history": (course_apps + job_apps)[-12:],
+        "assessment_graph": assessment_graph,
         "heatmap": heatmap,
     }
