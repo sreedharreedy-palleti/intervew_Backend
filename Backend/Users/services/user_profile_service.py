@@ -79,46 +79,97 @@ async def service_get_user_profile(current_user: dict, db: AsyncIOMotorDatabase)
             "date": _to_date_str(ja.get("applied_at")),
         })
 
-    # 3. Coding assignments
+    # 3. Coding assignments & AI Interviews (case-insensitive email + courses fallback)
+    import re
+    email_regex = {"$regex": f"^\\s*{re.escape(email)}\\s*$", "$options": "i"} if email else None
+    assign_query = {"$or": [{"user_id": uid}]}
+    if email_regex:
+        assign_query["$or"].append({"candidate_email": email_regex})
+
     assignments_list: List[Dict[str, Any]] = []
     assessment_graph: List[Dict[str, Any]] = []
-    async for asg in db["assignments"].find({"$or": [{"user_id": uid}, {"candidate_email": email}]}):
-        dt_str = _to_date_str(asg.get("submitted_at") or asg.get("started_at") or asg.get("created_at"))
+    seen_assign_tokens = set()
+
+    async for asg in db["assignments"].find(assign_query):
+        tok = asg.get("assignment_token") or str(asg.get("_id"))
+        seen_assign_tokens.add(tok)
+        dt_str = _to_date_str(asg.get("submitted_at") or asg.get("terminated_at") or asg.get("started_at") or asg.get("created_at"))
         _bump_date(asg.get("submitted_at") or asg.get("started_at") or asg.get("created_at"))
         sc = asg.get("score")
-        st = asg.get("status", "pending")
+        st = (asg.get("status") or "pending").lower()
         assignments_list.append({
             "course_title": asg.get("course_title", "Assessment"),
             "status": st,
             "score": sc,
         })
-        if st == "submitted" and sc is not None:
+        if st in ("submitted", "completed", "terminated_violation") or sc is not None:
             assessment_graph.append({
                 "type": "AI Assignment",
                 "title": asg.get("course_title", "AI Assignment"),
-                "score": round(float(sc), 1),
+                "score": round(float(sc if sc is not None else 0.0), 1),
                 "date": dt_str,
             })
 
     # 4. AI Interviews
     interviews_list: List[Dict[str, Any]] = []
-    async for intv in db["interviews"].find({"$or": [{"user_id": uid}, {"candidate_email": email}]}):
+    seen_intv_tokens = set()
+    async for intv in db["interviews"].find(assign_query):
+        tok = intv.get("interview_token") or str(intv.get("_id"))
+        seen_intv_tokens.add(tok)
         dt_str = _to_date_str(intv.get("completed_at") or intv.get("started_at") or intv.get("created_at"))
         _bump_date(intv.get("completed_at") or intv.get("started_at") or intv.get("created_at"))
-        sc = intv.get("interview_score") if intv.get("interview_score") is not None else intv.get("score")
-        st = intv.get("status", "pending")
+        final_rep = intv.get("final_report") or {}
+        sc = (
+            intv.get("interview_score")
+            if intv.get("interview_score") is not None
+            else (intv.get("overall_score") if intv.get("overall_score") is not None else (
+                final_rep.get("overall_score") if final_rep.get("overall_score") is not None else intv.get("score")
+            ))
+        )
+        st = (intv.get("status") or "pending").lower()
         interviews_list.append({
             "course_title": intv.get("course_title", "AI Interview"),
             "status": st,
             "score": sc,
         })
-        if st == "completed" and sc is not None:
+        if st in ("completed", "submitted", "terminated_violation") or sc is not None:
             assessment_graph.append({
                 "type": "AI Interview",
                 "title": intv.get("course_title", "AI Interview"),
-                "score": round(float(sc), 1),
+                "score": round(float(sc if sc is not None else 0.0), 1),
                 "date": dt_str,
             })
+
+    # 5. Also check enrolled_students records in courses for any assignment/interview scores not in top-level collections
+    async for course in db["courses"].find():
+        for st in course.get("enrolled_students", []):
+            st_uid = str(st.get("user_id") or "").strip()
+            st_email = str(st.get("email") or "").strip().lower()
+            if (uid and st_uid == uid) or (email and st_email == email):
+                a_tok = st.get("assignment_token")
+                a_st = (st.get("assignment_status") or "").lower()
+                a_sc = st.get("assignment_score")
+                if a_tok and a_tok not in seen_assign_tokens and (a_st in ("submitted", "completed", "terminated_violation") or a_sc is not None):
+                    seen_assign_tokens.add(a_tok)
+                    assignments_list.append({"course_title": course.get("title", "AI Assignment"), "status": a_st or "submitted", "score": a_sc})
+                    assessment_graph.append({
+                        "type": "AI Assignment",
+                        "title": course.get("title", "AI Assignment"),
+                        "score": round(float(a_sc if a_sc is not None else 0.0), 1),
+                        "date": _to_date_str(st.get("assignment_submitted_at") or st.get("enrolled_at")),
+                    })
+                i_tok = st.get("interview_token")
+                i_st = (st.get("interview_status") or "").lower()
+                i_sc = st.get("interview_score")
+                if i_tok and i_tok not in seen_intv_tokens and (i_st in ("completed", "submitted", "terminated_violation") or i_sc is not None):
+                    seen_intv_tokens.add(i_tok)
+                    interviews_list.append({"course_title": course.get("title", "AI Interview"), "status": i_st or "completed", "score": i_sc})
+                    assessment_graph.append({
+                        "type": "AI Interview",
+                        "title": course.get("title", "AI Interview"),
+                        "score": round(float(i_sc if i_sc is not None else 0.0), 1),
+                        "date": _to_date_str(st.get("interview_completed_at") or st.get("enrolled_at")),
+                    })
 
     assessment_graph.sort(key=lambda x: x.get("date") or "")
 
