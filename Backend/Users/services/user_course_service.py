@@ -292,6 +292,9 @@ async def service_enroll_user_with_ai(
             "is_app_required": False,
             "strengths": evaluation_result.get("strengths", []),
             "missing_skills": evaluation_result.get("missing_skills", []),
+            "missing_resume_items": evaluation_result.get("missing_resume_items", []),
+            "score_breakdown": evaluation_result.get("score_breakdown"),
+            "recommendation": evaluation_result.get("recommendation", ""),
         }
 
     finally:

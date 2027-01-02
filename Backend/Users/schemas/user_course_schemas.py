@@ -35,3 +35,6 @@ class EnrollmentApplicationResponse(BaseModel):
     assignment_link: Optional[str] = None
     strengths: List[str] = []
     missing_skills: List[str] = []
+    missing_resume_items: List[str] = []
+    score_breakdown: Optional[dict] = None
+    recommendation: str = ""

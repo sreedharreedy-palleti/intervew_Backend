@@ -31,4 +31,6 @@ class JobApplicationResponse(BaseModel):
     status: str
     strengths: List[str] = []
     missing_skills: List[str] = []
+    missing_resume_items: List[str] = []
+    score_breakdown: Optional[dict] = None
     recommendation: str = ""

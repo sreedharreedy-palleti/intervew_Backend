@@ -120,6 +120,7 @@ def _compute_objective_ats_score(
             "matched_topics": [],
             "missing_topics": _extract_topic_keywords(course_title)[:6],
             "matched_skills": [],
+            "missing_resume_items": ["Resume text could not be extracted; upload a selectable-text PDF or DOCX file."],
             "word_count": word_count,
         }
 
@@ -206,18 +207,38 @@ def _compute_objective_ats_score(
     # 6. Resume formatting (0-10 pts) -> fmt_pts from extract_resume_layout_metrics
 
     # 7. Resume structure and completeness (0-5 pts) across 8 sections
-    structure_sections = [
-        bool(re.search(r"@|\+?\d{7,}", norm_resume)),  # Contact information
-        any(m in norm_resume for m in ("summary", "objective", "profile", "about me")),
-        any(m in norm_resume for m in ("skills", "technologies", "tech stack")),
-        any(m in norm_resume for m in ("education", "university", "college", "degree")),
-        any(m in norm_resume for m in ("experience", "internship", "employment")),
-        any(m in norm_resume for m in ("projects", "portfolio")),
-        any(m in norm_resume for m in ("certification", "certified", "certificate")),
-        any(m in norm_resume for m in ("achievement", "award", "hackathon", "honor")),
+    section_checks = [
+        ("Contact Information (Email / Phone)", bool(re.search(r"@|\+?\d{7,}", norm_resume))),
+        ("Professional Summary / Objective", any(m in norm_resume for m in ("summary", "objective", "profile", "about me"))),
+        ("Dedicated Skills Section", any(m in norm_resume for m in ("skills", "technologies", "tech stack"))),
+        ("Education Section", any(m in norm_resume for m in ("education", "university", "college", "degree"))),
+        ("Work Experience / Internships", any(m in norm_resume for m in ("experience", "internship", "employment"))),
+        ("Projects Section", any(m in norm_resume for m in ("projects", "portfolio"))),
+        ("Certifications", any(m in norm_resume for m in ("certification", "certified", "certificate"))),
+        ("Achievements / Measurable Results", any(m in norm_resume for m in ("achievement", "award", "hackathon", "honor")) or quant_hits > 0),
     ]
-    sections_present = sum(1 for present in structure_sections if present)
-    structure_score = round((sections_present / len(structure_sections)) * 5.0, 1)
+    sections_present = sum(1 for _, present in section_checks if present)
+    structure_score = round((sections_present / len(section_checks)) * 5.0, 1)
+
+    missing_resume_items: List[str] = [
+        f"Missing section: {label}" for label, present in section_checks if not present
+    ]
+    if quant_hits == 0:
+        missing_resume_items.append("Add measurable impact/metrics (e.g., percentages, project outcomes, numbers).")
+    if word_count < 180:
+        missing_resume_items.append(f"Resume text is short ({word_count} words); expand project & experience details.")
+    if layout_metrics:
+        if layout_metrics.get("columns_detected", 1) > 1:
+            missing_resume_items.append("Multi-column layout detected; single-column format is more ATS-compatible.")
+        if layout_metrics.get("bullet_points_count", 0) < 3:
+            missing_resume_items.append("Add standard bullet points to organize responsibilities and achievements.")
+        l_in = layout_metrics.get("left_margin_in")
+        r_in = layout_metrics.get("right_margin_in")
+        if l_in is not None and r_in is not None and (l_in < 0.4 or r_in < 0.4 or abs(l_in - r_in) > 0.25):
+            missing_resume_items.append(f"Adjust side margins to 0.5–1.0 inch (detected L:{l_in} in, R:{r_in} in).")
+    if missing_title or missing_detail:
+        top_missing = (missing_title + missing_detail)[:6]
+        missing_resume_items.append(f"Missing target keywords: {', '.join(top_missing)}")
 
     total_score = int(round(max(0.0, min(100.0, (
         keyword_score
@@ -241,6 +262,7 @@ def _compute_objective_ats_score(
         "matched_topics": (matched_title + matched_detail)[:12],
         "missing_topics": (missing_title + missing_detail)[:8],
         "matched_skills": resume_tech[:12],
+        "missing_resume_items": missing_resume_items,
         "word_count": word_count,
     }
 
@@ -357,6 +379,7 @@ Return this exact JSON structure:
                                 "layout_metrics": layout_metrics or {},
                                 "matched_topics": obj["matched_topics"],
                                 "matched_skills": obj["matched_skills"],
+                                "missing_resume_items": obj.get("missing_resume_items", []),
                                 "score_breakdown": score_breakdown,
                             }
                     else:
@@ -396,5 +419,6 @@ Return this exact JSON structure:
         "layout_metrics": layout_metrics or {},
         "matched_topics": obj["matched_topics"],
         "matched_skills": obj["matched_skills"],
+        "missing_resume_items": obj.get("missing_resume_items", []),
         "score_breakdown": score_breakdown,
     }

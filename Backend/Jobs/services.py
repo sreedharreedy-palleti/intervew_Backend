@@ -257,5 +257,7 @@ async def service_apply_job_with_resume(
         "status": status_label,
         "strengths": evaluation.get("strengths", []),
         "missing_skills": evaluation.get("missing_skills", []),
+        "missing_resume_items": evaluation.get("missing_resume_items", []),
+        "score_breakdown": evaluation.get("score_breakdown"),
         "recommendation": evaluation.get("recommendation", ""),
     }
