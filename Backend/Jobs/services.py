@@ -10,7 +10,8 @@ ARBEITNOW_API_URL = "https://www.arbeitnow.com/api/job-board-api"
 def _clean_html(raw_html: str) -> str:
     if not raw_html:
         return ""
-    text = re.sub(r"<[^>]+>", " ", raw_html)
+    text = html.unescape(raw_html)
+    text = re.sub(r"<[^>]+>", " ", text)
     text = html.unescape(text)
     return re.sub(r"\s+", " ", text).strip()
 
