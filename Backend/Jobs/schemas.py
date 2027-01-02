@@ -21,3 +21,14 @@ class JobsListResponse(BaseModel):
     total: int
     page: int
     jobs: List[JobItem]
+
+
+class JobApplicationResponse(BaseModel):
+    message: str
+    job_title: str
+    company_name: str
+    ats_score: int
+    status: str
+    strengths: List[str] = []
+    missing_skills: List[str] = []
+    recommendation: str = ""

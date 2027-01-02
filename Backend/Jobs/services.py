@@ -159,3 +159,103 @@ async def service_get_job_by_slug(slug: str, search: Optional[str] = "react") ->
         if job["slug"] == slug:
             return job
     raise HTTPException(status_code=404, detail=f"Job '{slug}' not found.")
+
+
+async def service_apply_job_with_resume(
+    slug: str,
+    job_title: str,
+    company_name: str,
+    job_description: str,
+    job_tags: str,
+    full_name: str,
+    dob: str,
+    college: str,
+    year: str,
+    resume_file,
+    current_user: dict,
+    db,
+) -> Dict[str, Any]:
+    """
+    Evaluates a candidate's resume against a live job posting using the
+    100-point ATS algorithm, stores the resume in MongoDB, and saves the job application.
+    """
+    from datetime import datetime, timezone
+    from pathlib import Path
+    from Resume_Analysis.resume_parser import extract_resume_text, extract_resume_layout_metrics
+    from Resume_Analysis.gemini_ats_client import run_ats_evaluation
+    from Users.services.resume_storage_service import service_store_resume
+
+    file_ext = Path(resume_file.filename or "resume.pdf").suffix.lower()
+    if file_ext not in {".pdf", ".doc", ".docx"}:
+        raise HTTPException(status_code=400, detail="Only PDF and DOCX resume files are supported.")
+
+    file_bytes = await resume_file.read()
+    if not file_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded resume file is empty.")
+
+    extracted_text = extract_resume_text(file_bytes, resume_file.filename or "resume.pdf")
+    if not extracted_text:
+        extracted_text = "No extractable text was found in the uploaded file."
+    layout_metrics = extract_resume_layout_metrics(file_bytes, resume_file.filename or "resume.pdf")
+
+    tags_list = [t.strip() for t in (job_tags or "").split(",") if t.strip()]
+    evaluation = await run_ats_evaluation(
+        resume_text=extracted_text,
+        course_title=job_title,
+        course_description=job_description or f"{job_title} at {company_name}",
+        prerequisites=tags_list,
+        syllabus=tags_list,
+        layout_metrics=layout_metrics,
+    )
+
+    ats_score = int(evaluation.get("ats_score", 0))
+    status_label = "shortlisted" if ats_score >= 70 else "rejected"
+    user_id = str(current_user["_id"]).strip()
+    user_email = str(current_user.get("email") or "").strip().lower()
+
+    content_type = resume_file.content_type or (
+        "application/pdf"
+        if file_ext == ".pdf"
+        else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    )
+    stored_resume = await service_store_resume(
+        user_id=user_id,
+        course_id=f"job_{slug}",
+        candidate_name=full_name,
+        candidate_email=user_email,
+        filename=resume_file.filename or "resume.pdf",
+        file_bytes=file_bytes,
+        content_type=content_type,
+        extracted_text=extracted_text,
+        db=db,
+    )
+
+    await db["job_applications"].insert_one({
+        "user_id": user_id,
+        "candidate_name": full_name,
+        "email": user_email,
+        "dob": dob,
+        "college": college,
+        "year": year,
+        "slug": slug,
+        "job_title": job_title,
+        "company_name": company_name,
+        "ats_score": ats_score,
+        "status": status_label,
+        "resume_id": stored_resume.get("resume_id"),
+        "ai_analysis": evaluation,
+        "applied_at": datetime.now(timezone.utc),
+    })
+
+    return {
+        "message": (
+            f"Your resume matched {ats_score}% for {job_title} at {company_name}!"
+        ),
+        "job_title": job_title,
+        "company_name": company_name,
+        "ats_score": ats_score,
+        "status": status_label,
+        "strengths": evaluation.get("strengths", []),
+        "missing_skills": evaluation.get("missing_skills", []),
+        "recommendation": evaluation.get("recommendation", ""),
+    }

@@ -1,7 +1,10 @@
 from typing import Optional
-from fastapi import APIRouter, Query
-from Jobs.schemas import JobsListResponse, JobItem
-from Jobs.services import service_fetch_jobs, service_get_job_by_slug
+from fastapi import APIRouter, Query, Depends, Form, File, UploadFile
+from motor.motor_asyncio import AsyncIOMotorDatabase
+from database import get_database
+from auth.services.security_service import get_current_user
+from Jobs.schemas import JobsListResponse, JobItem, JobApplicationResponse
+from Jobs.services import service_fetch_jobs, service_get_job_by_slug, service_apply_job_with_resume
 
 router = APIRouter(tags=["Jobs"])
 
@@ -24,6 +27,40 @@ async def list_jobs(
         location=location,
         page=page,
         limit=limit,
+    )
+
+
+@router.post("/apply", response_model=JobApplicationResponse)
+async def apply_for_job_with_resume(
+    slug: str = Form(...),
+    job_title: str = Form(...),
+    company_name: str = Form(...),
+    job_description: str = Form(""),
+    job_tags: str = Form(""),
+    full_name: str = Form(...),
+    dob: str = Form(...),
+    college: str = Form(...),
+    year: str = Form(...),
+    resume: UploadFile = File(...),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+    current_user: dict = Depends(get_current_user),
+):
+    """
+    Submits a candidate's resume application for a job posting and runs 100-point ATS scoring.
+    """
+    return await service_apply_job_with_resume(
+        slug=slug,
+        job_title=job_title,
+        company_name=company_name,
+        job_description=job_description,
+        job_tags=job_tags,
+        full_name=full_name,
+        dob=dob,
+        college=college,
+        year=year,
+        resume_file=resume,
+        current_user=current_user,
+        db=db,
     )
 
 
